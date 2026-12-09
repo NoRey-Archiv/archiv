@@ -1,0 +1,784 @@
+// Tresor-Seite: öffentliche Hülle ohne Daten. Alles Inhaltliche kommt erst nach dem Schlüssel von GitHub.
+const ORG = "NoRey-Archiv";
+const VAULT = "obsidian-vault";
+const KATALOG = { repo: "tresor", pfad: "daten/katalog.json" };
+const API = "https://api.github.com";
+const ruhig = matchMedia("(prefers-reduced-motion: reduce)");
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const warte = (ms) => new Promise((r) => setTimeout(r, ruhig.matches ? 0 : ms));
+
+const zustand = {
+  schluessel: null, nutzer: null, katalog: null, repos: [], nachName: new Map(),
+  vaultBaum: null, vaultNotizen: [], geladen: new Set(), notizCache: new Map(), readmeCache: new Map(), inhaltCache: new Map(),
+};
+
+/* ------------------------------------------------------------------ GitHub */
+class ApiFehler extends Error { constructor(status, text) { super(text); this.status = status; } }
+
+async function api(pfad, { roh = false, signal } = {}) {
+  const r = await fetch(pfad.startsWith("http") ? pfad : API + pfad, {
+    headers: {
+      Authorization: `Bearer ${zustand.schluessel}`,
+      Accept: roh ? "application/vnd.github.raw" : "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    signal,
+  });
+  if (!r.ok) throw new ApiFehler(r.status, await r.text().catch(() => ""));
+  return roh ? r.text() : r.json();
+}
+
+async function graphql(query, variables = {}) {
+  const r = await fetch(API + "/graphql", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${zustand.schluessel}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!r.ok) throw new ApiFehler(r.status, await r.text().catch(() => ""));
+  const j = await r.json();
+  if (j.errors?.length && !j.data) throw new ApiFehler(200, j.errors.map((e) => e.message).join("; "));
+  return j.data;
+}
+
+const REPO_ABFRAGE = `query($org:String!,$nach:String){ organization(login:$org){ repositories(first:100, after:$nach, orderBy:{field:PUSHED_AT,direction:DESC}){
+  pageInfo{ hasNextPage endCursor }
+  nodes{ name description pushedAt diskUsage url
+    defaultBranchRef{ name target{ ... on Commit{ committedDate history{ totalCount } } } }
+    releases(first:10, orderBy:{field:CREATED_AT,direction:DESC}){ totalCount nodes{ tagName name createdAt url
+      releaseAssets(first:60){ nodes{ name size downloadCount downloadUrl } } } }
+  } } } }`;
+
+async function ladeRepos() {
+  const alle = [];
+  let nach = null;
+  do {
+    const d = await graphql(REPO_ABFRAGE, { org: ORG, nach });
+    if (!d.organization) throw new ApiFehler(404, "Organisation nicht sichtbar");
+    const r = d.organization.repositories;
+    alle.push(...r.nodes);
+    nach = r.pageInfo.hasNextPage ? r.pageInfo.endCursor : null;
+  } while (nach);
+  return alle;
+}
+
+/* ------------------------------------------------------------------ Format */
+const zahl = new Intl.NumberFormat("de-DE");
+function groesse(b) {
+  if (b < 1024) return `${b} B`;
+  const e = ["KB", "MB", "GB"]; let i = -1;
+  do { b /= 1024; i++; } while (b >= 1024 && i < e.length - 1);
+  return `${b.toLocaleString("de-DE", { maximumFractionDigits: b < 10 ? 1 : 0 })} ${e[i]}`;
+}
+function datum(iso, mitZeit = false) {
+  const d = new Date(iso);
+  return d.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric", ...(mitZeit ? { hour: "2-digit", minute: "2-digit" } : {}) });
+}
+function vorZeit(iso) {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  const rtf = new Intl.RelativeTimeFormat("de", { numeric: "auto" });
+  if (s < 3600) return rtf.format(-Math.max(1, Math.round(s / 60)), "minute");
+  if (s < 86400) return rtf.format(-Math.round(s / 3600), "hour");
+  if (s < 86400 * 30) return rtf.format(-Math.round(s / 86400), "day");
+  return datum(iso);
+}
+function dateiArt(name) {
+  const e = name.split(".").pop().toLowerCase();
+  return ({ exe: "EXE", jar: "JAR", zip: "ZIP", apk: "APK", png: "PNG", schem: "SCHEM", gpg: "GPG", "7z": "7Z" })[e] || e.slice(0, 4).toUpperCase();
+}
+function ikon(id, klasse = "ikon") { return `<svg class="${klasse}" aria-hidden="true"><use href="#i-${id}"/></svg>`; }
+
+/* ------------------------------------------------------------------ Schloss */
+const schloss = $("#schloss");
+const form = $("#schluessel-form");
+const eingabe = $("#schluessel");
+const fehlerText = $("#schluessel-fehler");
+const knopfOeffnen = $("#oeffnen");
+
+function baueScheibe() {
+  const striche = $("#striche"), ziffern = $("#ziffern");
+  let s = "", z = "";
+  for (let i = 0; i < 100; i++) {
+    const w = (i / 100) * Math.PI * 2, gross = i % 10 === 0, mittel = i % 5 === 0;
+    const r1 = 160, r2 = gross ? 138 : mittel ? 146 : 151;
+    const x1 = 200 + r1 * Math.sin(w), y1 = 200 - r1 * Math.cos(w), x2 = 200 + r2 * Math.sin(w), y2 = 200 - r2 * Math.cos(w);
+    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-width="${gross ? 3 : mittel ? 2 : 1.2}" opacity="${gross ? 1 : .7}"/>`;
+    if (gross) {
+      const rz = 118, xz = 200 + rz * Math.sin(w), yz = 200 - rz * Math.cos(w) + 7;
+      z += `<text x="${xz.toFixed(1)}" y="${yz.toFixed(1)}">${i}</text>`;
+    }
+  }
+  striche.innerHTML = s; ziffern.innerHTML = z;
+}
+
+let drehung = null;
+function scheibeDrehen() {
+  const teil = $("#scheibe-drehteil");
+  if (ruhig.matches) return;
+  drehung?.cancel();
+  drehung = teil.animate(
+    [{ transform: "rotate(0deg)" }, { transform: "rotate(-140deg)" }, { transform: "rotate(220deg)" }, { transform: "rotate(-60deg)" }, { transform: "rotate(0deg)" }],
+    { duration: 2600, iterations: Infinity, easing: "cubic-bezier(.45,.05,.35,1)" }
+  );
+}
+async function scheibeEinrasten() {
+  const teil = $("#scheibe-drehteil");
+  if (ruhig.matches) { drehung?.cancel(); return; }
+  const jetzt = getComputedStyle(teil).transform;
+  drehung?.cancel();
+  const a = teil.animate([{ transform: jetzt === "none" ? "rotate(0deg)" : jetzt }, { transform: "rotate(-430deg)" }, { transform: "rotate(-414deg)" }],
+    { duration: 900, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+  await a.finished;
+  teil.animate([{ transform: "rotate(-414deg) scale(1)" }, { transform: "rotate(-414deg) scale(.97)" }, { transform: "rotate(-414deg) scale(1)" }],
+    { duration: 220, easing: "ease-out", fill: "forwards" });
+}
+function scheibeStopp() { drehung?.cancel(); drehung = null; }
+
+function zeigeFehler(text) {
+  fehlerText.textContent = text; fehlerText.hidden = false;
+  $(".feld").classList.add("fehler");
+  schloss.classList.remove("wackeln"); void schloss.offsetWidth; schloss.classList.add("wackeln");
+}
+function fehlerWeg() { fehlerText.hidden = true; $(".feld").classList.remove("fehler"); }
+
+function fehlerFuerStatus(e) {
+  if (e instanceof TypeError) return "GitHub ist gerade nicht erreichbar. Prüf die Internetverbindung und versuch es noch einmal.";
+  if (e.status === 401) return "Dieser Schlüssel ist ungültig oder abgelaufen. Leg bei GitHub einen neuen an.";
+  if (e.status === 403) return "Der Schlüssel darf zu wenig. Er braucht für NoRey-Archiv „Contents: Read-only“.";
+  if (e.status === 404) return "Mit diesem Schlüssel ist das Archiv nicht sichtbar. Prüf, ob bei „Resource owner“ NoRey-Archiv gewählt ist.";
+  return "Das Öffnen hat nicht geklappt. Versuch es gleich noch einmal.";
+}
+
+async function oeffnen(schluessel, { gemerkt = false } = {}) {
+  zustand.schluessel = schluessel;
+  schloss.classList.add("pruefen");
+  knopfOeffnen.disabled = true; knopfOeffnen.classList.add("laedt");
+  $(".knopf-text", knopfOeffnen).textContent = "Wird geprüft";
+  scheibeDrehen();
+  try {
+    const [nutzer, repos] = await Promise.all([api("/user"), ladeRepos()]);
+    zustand.nutzer = nutzer;
+    zustand.repos = repos;
+    zustand.nachName = new Map(repos.map((r) => [r.name, r]));
+    zustand.katalog = await api(`/repos/${ORG}/${KATALOG.repo}/contents/${KATALOG.pfad}`, { roh: true })
+      .then((t) => JSON.parse(t)).catch(() => ({ bereiche: [], projekte: {} }));
+    if (!gemerkt) {
+      sessionStorage.setItem("archiv-schluessel", schluessel);
+      if ($("#merken").checked) localStorage.setItem("archiv-schluessel", schluessel);
+    }
+    await tuerAuf();
+  } catch (e) {
+    scheibeStopp();
+    zustand.schluessel = null;
+    sessionStorage.removeItem("archiv-schluessel");
+    if (gemerkt && e.status === 401) localStorage.removeItem("archiv-schluessel");
+    schloss.classList.remove("pruefen");
+    zeigeFehler(fehlerFuerStatus(e));
+    eingabe.focus();
+  } finally {
+    knopfOeffnen.disabled = false; knopfOeffnen.classList.remove("laedt");
+    $(".knopf-text", knopfOeffnen).textContent = "Archiv öffnen";
+  }
+}
+
+async function tuerAuf() {
+  await scheibeEinrasten();
+  schloss.classList.remove("pruefen");
+  schloss.classList.add("offen");
+  await warte(520);
+  const archiv = $("#archiv");
+  archiv.hidden = false;
+  archiv.classList.add("erscheinen");
+  route();
+  if (!ruhig.matches) {
+    const inhalt = $(".schloss-inhalt");
+    inhalt.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.94)" }], { duration: 380, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" });
+    const l = $(".tuer-links").animate([{ transform: "translateX(0)" }, { transform: "translateX(-101%)" }], { duration: 1100, easing: "cubic-bezier(.7,0,.2,1)", fill: "forwards", delay: 120 });
+    $(".tuer-rechts").animate([{ transform: "scaleX(-1) translateX(0)" }, { transform: "scaleX(-1) translateX(-101%)" }], { duration: 1100, easing: "cubic-bezier(.7,0,.2,1)", fill: "forwards", delay: 120 });
+    await l.finished;
+  }
+  schloss.hidden = true;
+  zaehleHoch();
+  setTimeout(() => archiv.classList.remove("erscheinen"), 1800);
+}
+
+function abschliessen() {
+  sessionStorage.removeItem("archiv-schluessel");
+  localStorage.removeItem("archiv-schluessel");
+  location.hash = "";
+  location.reload();
+}
+
+/* ------------------------------------------------------------------ Archiv: Rahmen */
+function grussSetzen() {
+  const h = new Date().getHours();
+  const tag = h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 17 ? "Guten Tag" : h < 22 ? "Guten Abend" : "Gute Nacht";
+  const name = zustand.katalog?.namen?.[zustand.nutzer?.login] || zustand.nutzer?.name || zustand.nutzer?.login || "";
+  $("#gruss").textContent = name ? `${tag}, ${name}` : tag;
+  const neu = zustand.repos[0];
+  $("#gruss-unter").textContent = neu ? `Zuletzt gesichert ${vorZeit(neu.pushedAt)}: ${infoVon(neu).titel}.` : "Das Archiv ist leer.";
+}
+
+function infoVon(repo) {
+  const k = zustand.katalog?.projekte?.[repo.name] || {};
+  return { titel: k.titel || repo.name, bereich: k.bereich || "sonstiges", satz: k.satz || repo.description || "", gross: !!k.gross };
+}
+function bereichName(id) { return zustand.katalog?.bereiche?.find((b) => b.id === id)?.name || "Sonstiges"; }
+function dateienVon(repo) {
+  return (repo.releases?.nodes || []).flatMap((rel) => rel.releaseAssets.nodes.map((a) => ({ ...a, tag: rel.tagName, datum: rel.createdAt, repo: repo.name })));
+}
+
+let zaehlerDaten = null;
+function zaehleHoch() {
+  $$("[data-zahl]").forEach((el) => {
+    const ziel = +el.dataset.zahl;
+    if (ruhig.matches || ziel < 2) { el.textContent = el.dataset.text || zahl.format(ziel); return; }
+    const start = performance.now(), dauer = 1100;
+    const schritt = (t) => {
+      const p = Math.min(1, (t - start) / dauer), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = p < 1 ? zahl.format(Math.round(ziel * e)) : (el.dataset.text || zahl.format(ziel));
+      if (p < 1) requestAnimationFrame(schritt);
+    };
+    requestAnimationFrame(schritt);
+  });
+}
+
+/* ------------------------------------------------------------------ Routen */
+function route() {
+  const teile = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/").filter(Boolean);
+  const [erste, ...rest] = teile;
+  const ziel = erste === "downloads" ? "downloads" : erste === "vault" ? "vault" : erste === "hilfe" ? "hilfe" : "projekte";
+  $$(".schiene-link[data-ziel]").forEach((a) => a.dataset.ziel === ziel ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  grussSetzen();
+
+  const zeichne = () => {
+    if (ziel === "downloads") zeigeDownloads(rest[0]);
+    else if (ziel === "vault") zeigeVault(rest.join("/"));
+    else if (ziel === "hilfe") zeigeHilfe();
+    else zeigeProjekte(erste === "bereich" ? rest[0] : null);
+  };
+  const wechsel = ansichtVorher !== ziel + (erste === "bereich" ? rest[0] : "");
+  ansichtVorher = ziel + (erste === "bereich" ? rest[0] : "");
+  if (erste !== "projekt" && wechsel && document.startViewTransition && !ruhig.matches && !$("#archiv").classList.contains("erscheinen")) {
+    document.startViewTransition(zeichne);
+  } else if (erste !== "projekt" || !$(".faecher")) {
+    zeichne();
+  }
+  if (erste === "projekt" && rest[0]) zeigeProjekt(rest[0]); else schubladeZu(false);
+}
+let ansichtVorher = "";
+
+/* ------------------------------------------------------------------ Projekte */
+function zeigeProjekte(bereich) {
+  const k = zustand.katalog;
+  const repos = zustand.repos.filter((r) => r.name !== VAULT);
+  const anzahl = (id) => repos.filter((r) => infoVon(r).bereich === id).length;
+  const alleDateien = repos.flatMap(dateienVon);
+  const commits = repos.reduce((s, r) => s + (r.defaultBranchRef?.target?.history?.totalCount || 0), 0);
+  const groesseGesamt = repos.reduce((s, r) => s + (r.diskUsage || 0) * 1024, 0) + alleDateien.reduce((s, a) => s + a.size, 0);
+
+  const bereiche = (k?.bereiche || []).filter((b) => anzahl(b.id));
+  const sichtbar = bereich ? bereiche.filter((b) => b.id === bereich) : bereiche;
+  const ohneKatalog = repos.filter((r) => !bereiche.some((b) => b.id === infoVon(r).bereich));
+
+  let html = `
+  <section class="zahlen" aria-label="Archiv in Zahlen">
+    <div class="zahl"><b data-zahl="${repos.length}">${repos.length}</b><span>Projekte</span></div>
+    <div class="zahl"><b data-zahl="${alleDateien.length}">${alleDateien.length}</b><span>fertige Dateien</span></div>
+    <div class="zahl"><b data-zahl="${commits}">${zahl.format(commits)}</b><span>Sicherungsstände</span></div>
+    <div class="zahl"><b>${groesse(groesseGesamt)}</b><span>gesichert</span></div>
+  </section>
+  <nav class="wahl" aria-label="Bereiche">
+    <a href="#/" ${!bereich ? 'aria-current="true"' : ""}>Alle <small>${repos.length}</small></a>
+    ${bereiche.map((b) => `<a href="#/bereich/${b.id}" ${bereich === b.id ? 'aria-current="true"' : ""}>${esc(b.name)} <small>${anzahl(b.id)}</small></a>`).join("")}
+  </nav>`;
+
+  let i = 0;
+  for (const b of sichtbar) {
+    const liste = repos.filter((r) => infoVon(r).bereich === b.id)
+      .sort((x, y) => (infoVon(y).gross - infoVon(x).gross) || (new Date(y.pushedAt) - new Date(x.pushedAt)));
+    html += `<section aria-labelledby="b-${b.id}"><div class="bereich-kopf"><h2 id="b-${b.id}">${esc(b.name)}</h2><p>${esc(b.satz || "")}</p></div>
+      <div class="faecher">${liste.map((r) => fachHtml(r, i++)).join("")}</div></section>`;
+  }
+  if (!bereich && ohneKatalog.length) {
+    html += `<section><div class="bereich-kopf"><h2>Ohne Bereich</h2><p>Neue Projekte, die noch nicht im Katalog stehen.</p></div>
+      <div class="faecher">${ohneKatalog.map((r) => fachHtml(r, i++)).join("")}</div></section>`;
+  }
+  if (!repos.length) html += `<p class="leer">Hier liegt noch nichts. Sobald Projekte im Tresor sind, erscheinen sie als Fächer.</p>`;
+  $("#ansicht").innerHTML = html;
+  $$(".fach").forEach((el) => el.style.setProperty("--i", Math.min(+el.dataset.i, 24)));
+  if (!$("#archiv").classList.contains("erscheinen")) zaehleHoch();
+}
+
+function fachHtml(r, i) {
+  const info = infoVon(r);
+  const dateien = dateienVon(r).length;
+  return `<a class="fach${info.gross ? " fach-gross" : ""}" href="#/projekt/${encodeURIComponent(r.name)}" data-i="${i}">
+    <span class="fach-griff" aria-hidden="true"></span>
+    <span class="schild">${esc(bereichName(info.bereich))}</span>
+    <h3>${esc(info.titel)}</h3>
+    <p>${esc(info.satz)}</p>
+    <span class="fach-fuss">
+      <span class="${dateien ? "hat" : ""}">${ikon("pfeil-runter", "")}${dateien ? `${dateien} ${dateien === 1 ? "Datei" : "Dateien"}` : "nur Quellcode"}</span>
+      <span>${ikon("code", "")}${vorZeit(r.pushedAt)}</span>
+    </span>
+  </a>`;
+}
+
+// Messinglicht folgt dem Zeiger (ein rAF pro Frame)
+let lichtZiel = null, lichtX = 0, lichtY = 0, lichtFrame = 0;
+document.addEventListener("pointermove", (e) => {
+  const el = e.target.closest?.(".fach, .knopf");
+  if (!el) return;
+  lichtZiel = el; lichtX = e.clientX; lichtY = e.clientY;
+  if (!lichtFrame) lichtFrame = requestAnimationFrame(() => {
+    lichtFrame = 0;
+    const r = lichtZiel.getBoundingClientRect();
+    const x = `${lichtX - r.left}px`, y = `${lichtY - r.top}px`;
+    if (lichtZiel.classList.contains("knopf")) { lichtZiel.style.setProperty("--hx", x); lichtZiel.style.setProperty("--hy", y); }
+    else { lichtZiel.style.setProperty("--mx", x); lichtZiel.style.setProperty("--my", y); }
+  });
+}, { passive: true });
+
+/* ------------------------------------------------------------------ Projekt-Schublade */
+const schublade = $("#schublade");
+let schubladeVorher = null;
+
+function zeigeProjekt(name) {
+  const r = zustand.nachName.get(name);
+  if (!r) { schubladeZu(false); return; }
+  const info = infoVon(r);
+  const commit = r.defaultBranchRef?.target;
+  const releases = r.releases?.nodes || [];
+  $("#schublade-inhalt").innerHTML = `
+    <header class="projekt-kopf">
+      <span class="schild">${esc(bereichName(info.bereich))}</span>
+      <h2 id="schublade-titel">${esc(info.titel)}</h2>
+      <p>${esc(info.satz)}</p>
+    </header>
+    <div class="projekt-zahlen">
+      <div><b>${zahl.format(commit?.history?.totalCount || 0)}</b><span>Sicherungsstände</span></div>
+      <div><b>${groesse((r.diskUsage || 0) * 1024)}</b><span>Quellcode</span></div>
+      <div><b>${commit ? datum(commit.committedDate) : "–"}</b><span>zuletzt gesichert</span></div>
+    </div>
+    <div class="aktionen">
+      ${commit ? `<button class="knopf knopf-messing knopf-klein" type="button" data-quellcode="${esc(r.name)}">${ikon("code")}Quellcode herunterladen</button>` : ""}
+      <a class="knopf knopf-leise knopf-klein" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ikon("extern")}Auf GitHub ansehen</a>
+    </div>
+    ${releases.length ? `<h3 class="abschnitt-titel">Fertige Dateien</h3>` + releases.map((rel) => `
+      <div class="ausgabe">
+        <div class="ausgabe-kopf"><b>${esc(rel.name || rel.tagName)}</b><time datetime="${rel.createdAt}">${datum(rel.createdAt)}</time></div>
+        ${rel.releaseAssets.nodes.map((a) => dateiKnopf({ ...a, tag: rel.tagName, repo: r.name })).join("")}
+      </div>`).join("") : ""}
+    <h3 class="abschnitt-titel">Inhalt</h3>
+    <div id="projekt-inhalt"><div class="skelett"></div></div>
+    <div id="projekt-readme"></div>`;
+  schubladeAuf();
+  ladeProjektInhalt(r);
+}
+
+async function ladeProjektInhalt(r) {
+  const ziel = $("#projekt-inhalt"), readmeZiel = $("#projekt-readme");
+  try {
+    let eintraege = zustand.inhaltCache.get(r.name);
+    if (!eintraege) { eintraege = await api(`/repos/${ORG}/${r.name}/contents/`); zustand.inhaltCache.set(r.name, eintraege); }
+    if (!ziel.isConnected) return;
+    eintraege.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, "de") : a.type === "dir" ? -1 : 1));
+    ziel.innerHTML = `<ul class="dateibaum">${eintraege.map((e) => `<li>${ikon(e.type === "dir" ? "ordner" : "notiz", "")}<span title="${esc(e.name)}">${esc(e.name)}</span></li>`).join("")}</ul>`;
+    const readme = eintraege.find((e) => /^readme(\.md)?$/i.test(e.name));
+    if (readme) {
+      let text = zustand.readmeCache.get(r.name);
+      if (text == null) { text = await api(`/repos/${ORG}/${r.name}/contents/${encodeURIComponent(readme.name)}`, { roh: true }); zustand.readmeCache.set(r.name, text); }
+      if (readmeZiel.isConnected) readmeZiel.innerHTML = `<h3 class="abschnitt-titel">Beschreibung</h3><article class="notiz">${markdown(text, { basis: null })}</article>`;
+    }
+  } catch (e) {
+    if (ziel.isConnected) ziel.innerHTML = e.status === 409 || e.status === 404
+      ? `<p class="leer">Dieses Fach hat noch keinen Quellcode, nur fertige Dateien.</p>`
+      : `<p class="leer">Der Inhalt konnte nicht geladen werden. Schließ das Fach und öffne es noch einmal.</p>`;
+  }
+}
+
+function dateiKnopf(a, herkunft = "") {
+  return `<button class="datei${zustand.geladen.has(a.repo + "/" + a.name) ? " fertig" : ""}" type="button" data-repo="${esc(a.repo)}" data-tag="${esc(a.tag)}" data-name="${esc(a.name)}" data-url="${esc(a.downloadUrl)}" data-groesse="${a.size}">
+    <span class="datei-art">${esc(dateiArt(a.name))}</span>
+    <span class="datei-name">${esc(a.name)}${herkunft ? `<span class="datei-herkunft">${herkunft}</span>` : ""}</span>
+    <span class="datei-groesse">${groesse(a.size)}</span>${ikon("pfeil-runter", "")}
+  </button>`;
+}
+
+function schubladeAuf() {
+  if (schublade.classList.contains("auf")) { $(".schublade-koerper").scrollTop = 0; return; }
+  schubladeVorher = document.activeElement;
+  schublade.hidden = false;
+  schublade.classList.remove("zu");
+  document.body.style.overflow = "hidden";
+  requestAnimationFrame(() => requestAnimationFrame(() => schublade.classList.add("auf")));
+  setTimeout(() => $(".schublade-koerper").focus({ preventScroll: true }), 60);
+}
+function schubladeZu(hashZurueck = true) {
+  if (schublade.hidden) return;
+  if (hashZurueck && location.hash.startsWith("#/projekt/")) { history.back(); return; }
+  schublade.classList.remove("auf"); schublade.classList.add("zu");
+  document.body.style.overflow = "";
+  setTimeout(() => { schublade.hidden = true; schublade.classList.remove("zu"); }, ruhig.matches ? 0 : 270);
+  schubladeVorher?.focus?.({ preventScroll: true });
+}
+
+/* ------------------------------------------------------------------ Herunterladen */
+const ladeleiste = $("#ladeleiste");
+function meldung(text, { fehler = false, dauer = 4200 } = {}) {
+  const el = document.createElement("div");
+  el.className = "meldung" + (fehler ? " fehler" : "");
+  el.innerHTML = `<span class="ring"></span><span class="meldung-text"></span>`;
+  $(".meldung-text", el).textContent = text;
+  ladeleiste.append(el);
+  const weg = () => { el.classList.add("weg"); setTimeout(() => el.remove(), 260); };
+  if (dauer) setTimeout(weg, dauer);
+  return { el, weg, ring: (p) => $(".ring", el).style.setProperty("--p", p), text: (t) => ($(".meldung-text", el).textContent = t) };
+}
+
+async function holeMitFortschritt(url, kopf, aufFortschritt, gesamt) {
+  const r = await fetch(url, { headers: kopf });
+  if (!r.ok) throw new ApiFehler(r.status, "");
+  const laenge = +r.headers.get("Content-Length") || gesamt || 0;
+  if (!r.body || !laenge) return r.blob();
+  const leser = r.body.getReader(), teile = [];
+  let da = 0;
+  for (;;) {
+    const { done, value } = await leser.read();
+    if (done) break;
+    teile.push(value); da += value.length;
+    aufFortschritt(Math.min(1, da / laenge));
+  }
+  return new Blob(teile);
+}
+function speichern(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+async function ladeDatei(knopf) {
+  if (knopf.dataset.laeuft) return;
+  knopf.dataset.laeuft = "1";
+  const { repo, tag, name, url } = knopf.dataset;
+  const m = meldung(`${name} wird geladen`, { dauer: 0 });
+  const setze = (p) => { knopf.style.setProperty("--fortschritt", p); m.ring(p); };
+  try {
+    const rel = await api(`/repos/${ORG}/${repo}/releases/tags/${encodeURIComponent(tag)}`);
+    const asset = rel.assets.find((a) => a.name === name);
+    if (!asset) throw new ApiFehler(404, "");
+    const blob = await holeMitFortschritt(asset.url, { Authorization: `Bearer ${zustand.schluessel}`, Accept: "application/octet-stream" }, setze, asset.size);
+    speichern(blob, name);
+    knopf.classList.add("fertig");
+    zustand.geladen.add(repo + "/" + name);
+    m.text(`${name} ist heruntergeladen.`); m.ring(1);
+    setTimeout(m.weg, 2600);
+  } catch (e) {
+    // Fallback: direkter GitHub-Link (braucht eine GitHub-Anmeldung in diesem Browser)
+    m.text("Direkt geht es nicht, GitHub übernimmt den Download.");
+    setTimeout(m.weg, 3600);
+    window.open(url, "_blank", "noopener,noreferrer");
+  } finally {
+    delete knopf.dataset.laeuft;
+    setTimeout(() => knopf.style.setProperty("--fortschritt", 0), 900);
+  }
+}
+
+async function ladeQuellcode(knopf) {
+  const repo = knopf.dataset.quellcode;
+  const m = meldung(`Quellcode von ${infoVon(zustand.nachName.get(repo)).titel} wird gepackt`, { dauer: 0 });
+  try {
+    const blob = await holeMitFortschritt(`${API}/repos/${ORG}/${repo}/zipball`, { Authorization: `Bearer ${zustand.schluessel}` }, (p) => m.ring(p), 0);
+    speichern(blob, `${repo}-quellcode.zip`);
+    m.ring(1); m.text("Quellcode ist heruntergeladen."); setTimeout(m.weg, 2600);
+  } catch {
+    m.text("Direkt geht es nicht, GitHub übernimmt den Download."); setTimeout(m.weg, 3600);
+    window.open(`https://github.com/${ORG}/${repo}/archive/HEAD.zip`, "_blank", "noopener,noreferrer");
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const d = e.target.closest(".datei[data-repo]");
+  if (d) { ladeDatei(d); return; }
+  const q = e.target.closest("[data-quellcode]");
+  if (q) { ladeQuellcode(q); return; }
+  if (e.target.closest("[data-zu]") && e.target.closest("#schublade")) schubladeZu();
+  if (e.target.closest("[data-zu]") && e.target.closest("#suche")) sucheZu();
+  const filter = e.target.closest("[data-filter]");
+  if (filter) { location.hash = `#/downloads/${filter.dataset.filter}`; }
+});
+
+/* ------------------------------------------------------------------ Downloads */
+const ARTEN = [
+  { id: "alle", name: "Alle", passt: () => true },
+  { id: "programme", name: "Programme", passt: (n) => /\.(exe|msi|apk)$/i.test(n) },
+  { id: "minecraft", name: "Plugins und Mods", passt: (n) => /\.jar$/i.test(n) },
+  { id: "pakete", name: "Packs und Pakete", passt: (n) => /\.(zip|7z|rar)$/i.test(n) },
+  { id: "sonstiges", name: "Sonstiges", passt: (n) => !/\.(exe|msi|apk|jar|zip|7z|rar)$/i.test(n) },
+];
+function zeigeDownloads(art = "alle") {
+  const filter = ARTEN.find((a) => a.id === art) || ARTEN[0];
+  const alle = zustand.repos.flatMap(dateienVon).sort((a, b) => new Date(b.datum) - new Date(a.datum) || a.name.localeCompare(b.name));
+  const liste = alle.filter((a) => filter.passt(a.name));
+  const summe = liste.reduce((s, a) => s + a.size, 0);
+  $("#ansicht").innerHTML = `
+    <div class="bereich-kopf"><h2>Downloads</h2><p>${liste.length} ${liste.length === 1 ? "Datei" : "Dateien"}, zusammen ${groesse(summe)}. Ein Klick lädt direkt herunter.</p></div>
+    <nav class="wahl" aria-label="Dateiarten">${ARTEN.map((a) => {
+      const n = alle.filter((x) => a.passt(x.name)).length;
+      return n ? `<a href="#/downloads/${a.id}" ${a.id === filter.id ? 'aria-current="true"' : ""}>${a.name} <small>${n}</small></a>` : "";
+    }).join("")}</nav>
+    <div class="liste-downloads">${liste.length
+      ? liste.map((a) => dateiKnopf(a, `${esc(infoVon(zustand.nachName.get(a.repo)).titel)}, ${datum(a.datum)}`)).join("")
+      : `<p class="leer">In dieser Art gibt es noch keine Dateien.</p>`}</div>`;
+}
+
+/* ------------------------------------------------------------------ Vault */
+async function ladeVaultBaum() {
+  if (zustand.vaultBaum) return zustand.vaultBaum;
+  const t = await api(`/repos/${ORG}/${VAULT}/git/trees/HEAD?recursive=1`);
+  const notizen = t.tree.filter((x) => x.type === "blob" && /\.md$/i.test(x.path) && !x.path.startsWith("."));
+  zustand.vaultNotizen = notizen.map((n) => ({ pfad: n.path, name: n.path.split("/").pop().replace(/\.md$/i, "") }));
+  const wurzel = { ordner: new Map(), notizen: [] };
+  for (const n of zustand.vaultNotizen) {
+    const teile = n.pfad.split("/"); teile.pop();
+    let k = wurzel;
+    for (const t of teile) { if (!k.ordner.has(t)) k.ordner.set(t, { ordner: new Map(), notizen: [] }); k = k.ordner.get(t); }
+    k.notizen.push(n);
+  }
+  zustand.vaultBaum = wurzel;
+  return wurzel;
+}
+
+function baumHtml(k, aktiv, tiefe = 0) {
+  const ordner = [...k.ordner.entries()].sort((a, b) => a[0].localeCompare(b[0], "de"));
+  const notizen = [...k.notizen].sort((a, b) => a.name.localeCompare(b.name, "de"));
+  return ordner.map(([name, inner]) => {
+    const offen = aktiv && aktiv.includes(`/${name}/`) || aktiv?.startsWith(`${name}/`) || tiefe === 0 && name === "Projects";
+    return `<details class="vault-ordner" ${offen ? "open" : ""}><summary>${ikon("ordner", "")}${esc(name)}</summary>${baumHtml(inner, aktiv, tiefe + 1)}</details>`;
+  }).join("") + notizen.map((n) => `<a class="vault-notiz" href="#/vault/${n.pfad.split("/").map(encodeURIComponent).join("/")}" ${n.pfad === aktiv ? 'aria-current="page"' : ""} data-name="${esc(n.name.toLowerCase())}">${esc(n.name)}</a>`).join("");
+}
+
+async function zeigeVault(pfad) {
+  const ansicht = $("#ansicht");
+  if (!$(".vault", ansicht)) {
+    ansicht.innerHTML = `<div class="vault"><aside class="vault-liste" aria-label="Notizen"><input class="vault-suche" type="search" placeholder="Notizen filtern" aria-label="Notizen filtern"><div id="vault-baum"><div class="skelett"></div></div></aside><article id="vault-notiz" class="notiz"></article></div>`;
+    $(".vault-suche", ansicht).addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      $$(".vault-notiz", ansicht).forEach((a) => { a.hidden = q && !a.dataset.name.includes(q); });
+      $$(".vault-ordner", ansicht).forEach((d) => { if (q) d.open = true; d.hidden = q && !$$(".vault-notiz:not([hidden])", d).length; });
+    });
+  }
+  let baum;
+  try { baum = await ladeVaultBaum(); }
+  catch { $("#vault-baum").innerHTML = `<p class="leer">Die Notizen konnten nicht geladen werden. Der Schlüssel braucht Zugriff auf ${VAULT}.</p>`; return; }
+  const ziel = $("#vault-notiz");
+  const start = pfad || zustand.vaultNotizen.find((n) => n.name === "Willkommen")?.pfad || zustand.vaultNotizen[0]?.pfad;
+  $("#vault-baum").innerHTML = baumHtml(baum, start);
+  if (!start) { ziel.innerHTML = `<p class="leer">Im Vault liegen noch keine Notizen.</p>`; return; }
+  ziel.innerHTML = `<div class="skelett"></div>`;
+  try {
+    let text = zustand.notizCache.get(start);
+    if (text == null) { text = await api(`/repos/${ORG}/${VAULT}/contents/${start.split("/").map(encodeURIComponent).join("/")}`, { roh: true }); zustand.notizCache.set(start, text); }
+    const weg = start.split("/").slice(0, -1);
+    ziel.innerHTML = `${weg.length ? `<div class="notiz-weg">${weg.map(esc).join(" / ")}</div>` : ""}${markdown(text, { titel: start.split("/").pop().replace(/\.md$/i, "") })}`;
+    if (pfad) ziel.scrollIntoView({ block: "start", behavior: ruhig.matches ? "auto" : "smooth" });
+  } catch { ziel.innerHTML = `<p class="leer">Diese Notiz konnte nicht geladen werden.</p>`; }
+}
+
+/* ------------------------------------------------------------------ Markdown (eigener, escapender Renderer) */
+function inline(t) {
+  let s = esc(t);
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = s.replace(/!\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, z, a) => wikiLink(z, a));
+  s = s.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, z, a) => wikiLink(z, a));
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|#[^)\s]*)\)/g, (_, txt, url) => `<a href="${url}"${url.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : ""}>${txt}</a>`);
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+  s = s.replace(/==([^=]+)==/g, "<mark>$1</mark>").replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
+}
+function wikiLink(ziel, alias) {
+  const name = ziel.split("#")[0].trim();
+  const treffer = zustand.vaultNotizen.find((n) => n.name.toLowerCase() === name.toLowerCase());
+  const text = alias || ziel;
+  return treffer ? `<a class="wiki" href="#/vault/${treffer.pfad.split("/").map(encodeURIComponent).join("/")}">${text}</a>` : `<a class="wiki fehlt">${text}</a>`;
+}
+function markdown(quelle, { titel } = {}) {
+  let text = quelle.replace(/\r\n?/g, "\n");
+  let kopf = "";
+  const fm = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  if (fm) {
+    text = text.slice(fm[0].length);
+    const eig = fm[1].split("\n").map((l) => l.match(/^([\w-]+):\s*(.*)$/)).filter(Boolean)
+      .filter(([, k]) => !["tags"].includes(k) || true).map(([, k, v]) => `<span>${esc(k)}: <b>${esc(v.replace(/^["']|["']$/g, "").replace(/\[\[|\]\]/g, ""))}</b></span>`);
+    if (eig.length) kopf = `<div class="eigenschaften">${eig.join("")}</div>`;
+  }
+  const zeilen = text.split("\n");
+  let html = "", i = 0, hatH1 = false;
+  const liste = []; // Stapel offener Listen
+  const schliesseListen = (bis = 0) => { while (liste.length > bis) html += `</${liste.pop().typ}>`; };
+  while (i < zeilen.length) {
+    const z = zeilen[i];
+    if (/^```/.test(z)) {
+      schliesseListen();
+      const block = []; i++;
+      while (i < zeilen.length && !/^```/.test(zeilen[i])) block.push(zeilen[i++]);
+      i++; html += `<pre><code>${esc(block.join("\n"))}</code></pre>`; continue;
+    }
+    let m;
+    if ((m = z.match(/^(#{1,6})\s+(.*)$/))) {
+      schliesseListen();
+      const n = m[1].length; if (n === 1) hatH1 = true;
+      html += `<h${n}>${inline(m[2])}</h${n}>`; i++; continue;
+    }
+    if (/^\s*(---|\*\*\*)\s*$/.test(z)) { schliesseListen(); html += "<hr>"; i++; continue; }
+    if (/^>/.test(z)) {
+      schliesseListen();
+      const block = [];
+      while (i < zeilen.length && /^>/.test(zeilen[i])) block.push(zeilen[i++].replace(/^>\s?/, ""));
+      const c = block[0]?.match(/^\[!(\w+)\][-+]?\s*(.*)$/);
+      if (c) block.shift();
+      html += `<blockquote>${c ? `<div class="hinweis-titel">${inline(c[2] || c[1])}</div>` : ""}${markdown(block.join("\n"), {})}</blockquote>`;
+      continue;
+    }
+    if (/^\|.*\|\s*$/.test(z) && /^\|?\s*:?-{2,}/.test(zeilen[i + 1] || "")) {
+      schliesseListen();
+      const zelle = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const kopfZ = zelle(z); i += 2;
+      let t = `<table><thead><tr>${kopfZ.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>`;
+      while (i < zeilen.length && /^\|.*\|\s*$/.test(zeilen[i])) t += `<tr>${zelle(zeilen[i++]).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`;
+      html += t + "</tbody></table>"; continue;
+    }
+    if ((m = z.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/))) {
+      const tiefe = Math.floor(m[1].replace(/\t/g, "  ").length / 2) + 1;
+      const typ = /\d/.test(m[2]) ? "ol" : "ul";
+      while (liste.length > tiefe) html += `</${liste.pop().typ}>`;
+      while (liste.length < tiefe) { liste.push({ typ }); html += `<${typ}>`; }
+      const a = m[3].match(/^\[([ xX])\]\s+(.*)$/);
+      html += a ? `<li class="aufgabe${a[1] !== " " ? " erledigt" : ""}"><i></i><span>${inline(a[2])}</span></li>` : `<li>${inline(m[3])}</li>`;
+      i++; continue;
+    }
+    if (!z.trim()) { schliesseListen(); i++; continue; }
+    schliesseListen();
+    const absatz = [];
+    while (i < zeilen.length && zeilen[i].trim() && !/^(#{1,6}\s|```|>|\s*([-*+]|\d+[.)])\s|\|.*\|\s*$)/.test(zeilen[i])) absatz.push(zeilen[i++]);
+    if (!absatz.length) { html += `<p>${inline(zeilen[i++])}</p>`; continue; }
+    html += `<p>${absatz.map(inline).join("<br>")}</p>`;
+  }
+  schliesseListen();
+  return (titel && !hatH1 ? `<h1>${esc(titel)}</h1>` : "") + kopf + html;
+}
+
+/* ------------------------------------------------------------------ Hilfe */
+function zeigeHilfe() {
+  $("#ansicht").innerHTML = `
+  <div class="bereich-kopf"><h2>Hilfe</h2><p>Was hier liegt, wie es funktioniert und wie du andere hereinlässt.</p></div>
+  <div class="hilfe">
+    <section class="hilfe-karte"><h3>Was ist das Archiv?</h3>
+      <p>Jedes Projekt ist ein Fach. Darin liegt der <strong>Quellcode</strong> und, wenn es welche gibt, die <strong>fertigen Dateien</strong>: Programme, Plugins, Packs.</p>
+      <p>Alles liegt in privaten Repos der GitHub-Organisation NoRey-Archiv. Diese Seite zeigt es nur an, sie speichert selbst nichts.</p></section>
+    <section class="hilfe-karte"><h3>Herunterladen</h3>
+      <p>Ein Klick auf eine Datei lädt sie direkt herunter, der Balken zeigt den Fortschritt. <strong>Quellcode herunterladen</strong> packt das ganze Projekt als ZIP.</p>
+      <p>Klappt das direkte Laden nicht, öffnet GitHub den Download. Dafür musst du in diesem Browser bei GitHub angemeldet sein.</p></section>
+    <section class="hilfe-karte"><h3>Jemandem Zugriff geben</h3>
+      <ol><li>Auf GitHub <a href="https://github.com/orgs/${ORG}/people" target="_blank" rel="noopener noreferrer">die Mitglieder von NoRey-Archiv</a> öffnen und die Person einladen.</li>
+      <li>Sie sieht erst einmal nichts. Unter <strong>Repositories</strong> beim gewünschten Projekt <strong>Collaborators and teams</strong> öffnen und ihr <strong>Read</strong> geben.</li>
+      <li>Die Person legt sich ihren eigenen Schlüssel an, wie auf der Startseite beschrieben.</li></ol>
+      <p>Wegnehmen geht genauso: Person aus dem Projekt oder aus der Organisation entfernen.</p></section>
+    <section class="hilfe-karte"><h3>Der Schlüssel</h3>
+      <p>Der Schlüssel liegt nur in diesem Browser. Ohne „angemeldet bleiben“ ist er weg, sobald der Tab zu ist.</p>
+      <p>Geht ein Gerät verloren: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">Schlüssel bei GitHub sperren</a>. Damit ist er sofort wertlos.</p></section>
+    <section class="hilfe-karte"><h3>Neue Sachen sichern</h3>
+      <p>Auf dem PC im Ordner <strong>Projekte\\Tresor\\werkzeuge</strong>:</p>
+      <ol><li><strong>tresor_hochladen.py --alle</strong> sichert geänderten Quellcode.</li>
+      <li><strong>tresor_releases.py</strong> lädt neue fertige Dateien hoch.</li></ol>
+      <p>Neue Projekte erscheinen hier von selbst. Name und Bereich stehen in <strong>daten/katalog.json</strong> im Fach Tresor-Werkzeuge.</p></section>
+    <section class="hilfe-karte"><h3>Kurzbefehle</h3>
+      <p><strong>Strg K</strong> öffnet die Suche, <strong>Esc</strong> schließt Suche und Fächer, die <strong>Pfeiltasten</strong> wählen in der Suche aus.</p></section>
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ Suche */
+const suche = $("#suche"), sucheEingabe = $("#suche-eingabe"), sucheListe = $("#suche-liste");
+let sucheTreffer = [], sucheWahl = 0, sucheVorher = null;
+async function sucheAuf() {
+  sucheVorher = document.activeElement;
+  suche.hidden = false; sucheEingabe.value = ""; sucheZeichnen(); sucheEingabe.focus();
+  ladeVaultBaum().then(() => !suche.hidden && sucheZeichnen()).catch(() => {});
+}
+function sucheZu() { suche.hidden = true; sucheVorher?.focus?.({ preventScroll: true }); }
+function sucheZeichnen() {
+  const q = sucheEingabe.value.trim().toLowerCase();
+  const passt = (s) => !q || s.toLowerCase().includes(q);
+  const projekte = zustand.repos.filter((r) => r.name !== VAULT).map((r) => ({ r, i: infoVon(r) }))
+    .filter(({ r, i }) => passt(i.titel) || passt(r.name) || passt(i.satz)).slice(0, q ? 8 : 6)
+    .map(({ r, i }) => ({ titel: i.titel, unter: i.satz, art: bereichName(i.bereich), ziel: `#/projekt/${encodeURIComponent(r.name)}` }));
+  const dateien = q ? zustand.repos.flatMap(dateienVon).filter((a) => passt(a.name)).slice(0, 6)
+    .map((a) => ({ titel: a.name, unter: `${infoVon(zustand.nachName.get(a.repo)).titel}, ${groesse(a.size)}`, art: "Datei", ziel: `#/projekt/${encodeURIComponent(a.repo)}` })) : [];
+  const notizen = q ? zustand.vaultNotizen.filter((n) => passt(n.name)).slice(0, 6)
+    .map((n) => ({ titel: n.name, unter: n.pfad.split("/").slice(0, -1).join(" / "), art: "Notiz", ziel: `#/vault/${n.pfad.split("/").map(encodeURIComponent).join("/")}` })) : [];
+  sucheTreffer = [...projekte, ...dateien, ...notizen];
+  sucheWahl = Math.min(sucheWahl, Math.max(0, sucheTreffer.length - 1));
+  sucheListe.innerHTML = sucheTreffer.length
+    ? sucheTreffer.map((t, i) => `<li role="option" id="st-${i}" aria-selected="${i === sucheWahl}" data-i="${i}"><span><b>${esc(t.titel)}</b>${t.unter ? `<small>${esc(t.unter)}</small>` : ""}</span><span class="art">${esc(t.art)}</span></li>`).join("")
+    : `<li class="nichts">Nichts gefunden. Probier einen anderen Begriff.</li>`;
+  sucheEingabe.setAttribute("aria-activedescendant", sucheTreffer.length ? `st-${sucheWahl}` : "");
+}
+function sucheWaehle(i) { const t = sucheTreffer[i]; if (!t) return; sucheZu(); location.hash = t.ziel; }
+sucheEingabe.addEventListener("input", () => { sucheWahl = 0; sucheZeichnen(); });
+sucheEingabe.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    sucheWahl = (sucheWahl + (e.key === "ArrowDown" ? 1 : -1) + sucheTreffer.length) % Math.max(1, sucheTreffer.length);
+    sucheZeichnen(); $(`#st-${sucheWahl}`)?.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter") { e.preventDefault(); sucheWaehle(sucheWahl); }
+});
+sucheListe.addEventListener("click", (e) => { const li = e.target.closest("li[data-i]"); if (li) sucheWaehle(+li.dataset.i); });
+sucheListe.addEventListener("pointermove", (e) => {
+  const li = e.target.closest("li[data-i]"); if (li && +li.dataset.i !== sucheWahl) { sucheWahl = +li.dataset.i; $$("li[data-i]", sucheListe).forEach((x) => x.setAttribute("aria-selected", x === li)); }
+});
+
+/* ------------------------------------------------------------------ Tastatur und Fokusfalle */
+document.addEventListener("keydown", (e) => {
+  if ($("#archiv").hidden) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); suche.hidden ? sucheAuf() : sucheZu(); return; }
+  if (e.key === "Escape") { if (!suche.hidden) sucheZu(); else if (!schublade.hidden) schubladeZu(); return; }
+  if (e.key === "Tab") {
+    const kasten = !suche.hidden ? $(".suche-koerper") : !schublade.hidden ? $(".schublade-koerper") : null;
+    if (!kasten) return;
+    const fokus = $$('a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])', kasten).filter((x) => !x.hidden && x.offsetParent);
+    if (!fokus.length) return;
+    const erst = fokus[0], letzt = fokus[fokus.length - 1];
+    if (e.shiftKey && (document.activeElement === erst || document.activeElement === kasten)) { e.preventDefault(); letzt.focus(); }
+    else if (!e.shiftKey && document.activeElement === letzt) { e.preventDefault(); erst.focus(); }
+  }
+});
+
+/* ------------------------------------------------------------------ Start */
+baueScheibe();
+$("#schluessel-zeigen").addEventListener("click", (e) => {
+  const sichtbar = eingabe.type === "text";
+  eingabe.type = sichtbar ? "password" : "text";
+  e.currentTarget.textContent = sichtbar ? "Zeigen" : "Verbergen";
+  e.currentTarget.setAttribute("aria-pressed", String(!sichtbar));
+  e.currentTarget.setAttribute("aria-label", sichtbar ? "Schlüssel anzeigen" : "Schlüssel verbergen");
+});
+eingabe.addEventListener("input", fehlerWeg);
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const s = eingabe.value.trim();
+  if (!s) { zeigeFehler("Füg zuerst deinen GitHub-Schlüssel ein."); eingabe.focus(); return; }
+  if (!/^(github_pat_|ghp_|gho_)[A-Za-z0-9_]{20,}$/.test(s)) { zeigeFehler("Das sieht nicht wie ein GitHub-Schlüssel aus. Er fängt mit „github_pat_“ an."); eingabe.focus(); return; }
+  oeffnen(s);
+});
+$("#abschliessen").addEventListener("click", abschliessen);
+$("#suche-oeffnen").addEventListener("click", sucheAuf);
+addEventListener("hashchange", () => { if (!$("#archiv").hidden) route(); });
+
+const gespeichert = sessionStorage.getItem("archiv-schluessel") || localStorage.getItem("archiv-schluessel");
+if (gespeichert) { eingabe.value = gespeichert; oeffnen(gespeichert, { gemerkt: true }); }
+else eingabe.focus({ preventScroll: true });
