@@ -4,6 +4,10 @@ const VAULT = "obsidian-vault";
 const KATALOG = { repo: "tresor", pfad: "daten/katalog.json" };
 const API = "https://api.github.com";
 const ruhig = matchMedia("(prefers-reduced-motion: reduce)");
+const FARBEN = { apps: "#5ab0ff", packs: "#3ddc97", shader: "#ffa45c", plugins: "#a48bff", mods: "#f7c948", spiele: "#ff6b81", server: "#4fd1c5", sonstiges: "#9a9aa6" };
+const fk = (b) => (FARBEN[b] ? b : "sonstiges");
+const bereichIkon = (b) => `<svg aria-hidden="true"><use href="#b-${FARBEN[b] ? b : "sonstiges"}"/></svg>`;
+const appIcon = (b, gross = false) => `<span class="app-icon${gross ? " gross" : ""}" data-f="${fk(b)}">${bereichIkon(b)}</span>`;
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -97,44 +101,7 @@ const eingabe = $("#schluessel");
 const fehlerText = $("#schluessel-fehler");
 const knopfOeffnen = $("#oeffnen");
 
-function baueScheibe() {
-  const striche = $("#striche"), ziffern = $("#ziffern");
-  let s = "", z = "";
-  for (let i = 0; i < 100; i++) {
-    const w = (i / 100) * Math.PI * 2, gross = i % 10 === 0, mittel = i % 5 === 0;
-    const r1 = 160, r2 = gross ? 138 : mittel ? 146 : 151;
-    const x1 = 200 + r1 * Math.sin(w), y1 = 200 - r1 * Math.cos(w), x2 = 200 + r2 * Math.sin(w), y2 = 200 - r2 * Math.cos(w);
-    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-width="${gross ? 3 : mittel ? 2 : 1.2}" opacity="${gross ? 1 : .7}"/>`;
-    if (gross) {
-      const rz = 118, xz = 200 + rz * Math.sin(w), yz = 200 - rz * Math.cos(w) + 7;
-      z += `<text x="${xz.toFixed(1)}" y="${yz.toFixed(1)}">${i}</text>`;
-    }
-  }
-  striche.innerHTML = s; ziffern.innerHTML = z;
-}
-
-let drehung = null;
-function scheibeDrehen() {
-  const teil = $("#scheibe-drehteil");
-  if (ruhig.matches) return;
-  drehung?.cancel();
-  drehung = teil.animate(
-    [{ transform: "rotate(0deg)" }, { transform: "rotate(-140deg)" }, { transform: "rotate(220deg)" }, { transform: "rotate(-60deg)" }, { transform: "rotate(0deg)" }],
-    { duration: 2600, iterations: Infinity, easing: "cubic-bezier(.45,.05,.35,1)" }
-  );
-}
-async function scheibeEinrasten() {
-  const teil = $("#scheibe-drehteil");
-  if (ruhig.matches) { drehung?.cancel(); return; }
-  const jetzt = getComputedStyle(teil).transform;
-  drehung?.cancel();
-  const a = teil.animate([{ transform: jetzt === "none" ? "rotate(0deg)" : jetzt }, { transform: "rotate(-430deg)" }, { transform: "rotate(-414deg)" }],
-    { duration: 900, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
-  await a.finished;
-  teil.animate([{ transform: "rotate(-414deg) scale(1)" }, { transform: "rotate(-414deg) scale(.97)" }, { transform: "rotate(-414deg) scale(1)" }],
-    { duration: 220, easing: "ease-out", fill: "forwards" });
-}
-function scheibeStopp() { drehung?.cancel(); drehung = null; }
+function schlossPruefen(an) { schloss.classList.toggle("pruefen", an); }
 
 function zeigeFehler(text) {
   fehlerText.textContent = text; fehlerText.hidden = false;
@@ -153,10 +120,9 @@ function fehlerFuerStatus(e) {
 
 async function oeffnen(schluessel, { gemerkt = false } = {}) {
   zustand.schluessel = schluessel;
-  schloss.classList.add("pruefen");
+  schlossPruefen(true);
   knopfOeffnen.disabled = true; knopfOeffnen.classList.add("laedt");
   $(".knopf-text", knopfOeffnen).textContent = "Wird geprüft";
-  scheibeDrehen();
   try {
     const [nutzer, repos] = await Promise.all([api("/user"), ladeRepos()]);
     zustand.nutzer = nutzer;
@@ -170,38 +136,34 @@ async function oeffnen(schluessel, { gemerkt = false } = {}) {
     }
     await tuerAuf();
   } catch (e) {
-    scheibeStopp();
     zustand.schluessel = null;
     sessionStorage.removeItem("archiv-schluessel");
     if (gemerkt && e.status === 401) localStorage.removeItem("archiv-schluessel");
-    schloss.classList.remove("pruefen");
+    schlossPruefen(false);
     zeigeFehler(fehlerFuerStatus(e));
     eingabe.focus();
   } finally {
     knopfOeffnen.disabled = false; knopfOeffnen.classList.remove("laedt");
-    $(".knopf-text", knopfOeffnen).textContent = "Archiv öffnen";
+    $(".knopf-text", knopfOeffnen).textContent = "Öffnen";
   }
 }
 
 async function tuerAuf() {
-  await scheibeEinrasten();
-  schloss.classList.remove("pruefen");
+  schlossPruefen(false);
   schloss.classList.add("offen");
-  await warte(520);
+  await warte(750);
+  if (!ruhig.matches) {
+    await schloss.animate([{ opacity: 1, transform: "none", filter: "blur(0)" }, { opacity: 0, transform: "scale(1.04)", filter: "blur(10px)" }],
+      { duration: 450, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }).finished;
+  }
+  schloss.hidden = true;
+  scrollTo(0, 0);
   const archiv = $("#archiv");
   archiv.hidden = false;
   archiv.classList.add("erscheinen");
   route();
-  if (!ruhig.matches) {
-    const inhalt = $(".schloss-inhalt");
-    inhalt.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.94)" }], { duration: 380, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" });
-    const l = $(".tuer-links").animate([{ transform: "translateX(0)" }, { transform: "translateX(-101%)" }], { duration: 1100, easing: "cubic-bezier(.7,0,.2,1)", fill: "forwards", delay: 120 });
-    $(".tuer-rechts").animate([{ transform: "scaleX(-1) translateX(0)" }, { transform: "scaleX(-1) translateX(-101%)" }], { duration: 1100, easing: "cubic-bezier(.7,0,.2,1)", fill: "forwards", delay: 120 });
-    await l.finished;
-  }
-  schloss.hidden = true;
   zaehleHoch();
-  setTimeout(() => archiv.classList.remove("erscheinen"), 1800);
+  setTimeout(() => archiv.classList.remove("erscheinen"), 2000);
 }
 
 function abschliessen() {
@@ -250,7 +212,7 @@ function route() {
   const teile = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/").filter(Boolean);
   const [erste, ...rest] = teile;
   const ziel = erste === "downloads" ? "downloads" : erste === "vault" ? "vault" : erste === "hilfe" ? "hilfe" : "projekte";
-  $$(".schiene-link[data-ziel]").forEach((a) => a.dataset.ziel === ziel ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $$(".nav-link[data-ziel]").forEach((a) => a.dataset.ziel === ziel ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   grussSetzen();
 
   const zeichne = () => {
@@ -282,31 +244,42 @@ function zeigeProjekte(bereich) {
   const bereiche = (k?.bereiche || []).filter((b) => anzahl(b.id));
   const sichtbar = bereich ? bereiche.filter((b) => b.id === bereich) : bereiche;
   const ohneKatalog = repos.filter((r) => !bereiche.some((b) => b.id === infoVon(r).bereich));
+  const neueDateien = [...alleDateien].sort((a, b) => new Date(b.datum) - new Date(a.datum)).slice(0, 5);
 
-  let html = `
-  <section class="zahlen" aria-label="Archiv in Zahlen">
-    <div class="zahl"><b data-zahl="${repos.length}">${repos.length}</b><span>Projekte</span></div>
-    <div class="zahl"><b data-zahl="${alleDateien.length}">${alleDateien.length}</b><span>fertige Dateien</span></div>
-    <div class="zahl"><b data-zahl="${commits}">${zahl.format(commits)}</b><span>Sicherungsstände</span></div>
-    <div class="zahl"><b>${groesse(groesseGesamt)}</b><span>gesichert</span></div>
-  </section>
+  let html = "";
+  if (!bereich) html += `
+  <section class="uebersicht" aria-label="Archiv auf einen Blick">
+    <div class="glas zahl" data-f="violett"><span class="zahl-kopf"><svg><use href="#i-start"/></svg>Projekte</span><b data-zahl="${repos.length}">${repos.length}</b></div>
+    <div class="glas zahl" data-f="blau"><span class="zahl-kopf"><svg><use href="#i-pfeil-runter"/></svg>Fertige Dateien</span><b data-zahl="${alleDateien.length}">${alleDateien.length}</b></div>
+    <div class="glas zahl" data-f="gruen"><span class="zahl-kopf"><svg><use href="#i-uhr"/></svg>Sicherungsstände</span><b data-zahl="${commits}">${zahl.format(commits)}</b></div>
+    <div class="glas zahl" data-f="gelb"><span class="zahl-kopf"><svg><use href="#i-stapel"/></svg>Gesichert</span><b>${groesse(groesseGesamt)}</b></div>
+    <div class="glas verlauf"><h2>Zuletzt gesichert</h2>
+      ${repos.slice(0, 5).map((r) => { const i = infoVon(r); return `<a class="zeile" href="#/projekt/${encodeURIComponent(r.name)}">${appIcon(i.bereich)}<span class="zeile-text"><b>${esc(i.titel)}</b><small>${esc(bereichName(i.bereich))}</small></span><time datetime="${r.pushedAt}">${vorZeit(r.pushedAt)}</time><svg aria-hidden="true"><use href="#i-weiter"/></svg></a>`; }).join("")}
+    </div>
+    <div class="glas neu-dateien"><h2>Neueste Dateien <a href="#/downloads">Alle ansehen</a></h2>
+      ${neueDateien.length ? neueDateien.map((a) => { const i = infoVon(zustand.nachName.get(a.repo)); return `<a class="zeile" href="#/projekt/${encodeURIComponent(a.repo)}">${appIcon(i.bereich)}<span class="zeile-text"><b>${esc(a.name)}</b><small>${esc(i.titel)}</small></span><span class="rechts">${groesse(a.size)}</span><svg aria-hidden="true"><use href="#i-weiter"/></svg></a>`; }).join("") : `<p class="leer">Noch keine fertigen Dateien.</p>`}
+    </div>
+  </section>`;
+
+  html += `
+  <div class="abschnitt-kopf"><div><h2>${bereich ? esc(bereichName(bereich)) : "Alle Projekte"}</h2><p>Ein Klick öffnet Quellcode, Dateien und Beschreibung.</p></div></div>
   <nav class="wahl" aria-label="Bereiche">
     <a href="#/" ${!bereich ? 'aria-current="true"' : ""}>Alle <small>${repos.length}</small></a>
-    ${bereiche.map((b) => `<a href="#/bereich/${b.id}" ${bereich === b.id ? 'aria-current="true"' : ""}>${esc(b.name)} <small>${anzahl(b.id)}</small></a>`).join("")}
+    ${bereiche.map((b) => `<a href="#/bereich/${b.id}" data-f="${fk(b.id)}" ${bereich === b.id ? 'aria-current="true"' : ""}><i></i>${esc(b.name)} <small>${anzahl(b.id)}</small></a>`).join("")}
   </nav>`;
 
   let i = 0;
   for (const b of sichtbar) {
     const liste = repos.filter((r) => infoVon(r).bereich === b.id)
       .sort((x, y) => (infoVon(y).gross - infoVon(x).gross) || (new Date(y.pushedAt) - new Date(x.pushedAt)));
-    html += `<section aria-labelledby="b-${b.id}"><div class="bereich-kopf"><h2 id="b-${b.id}">${esc(b.name)}</h2><p>${esc(b.satz || "")}</p></div>
+    html += `<section aria-labelledby="b-${b.id}"><div class="bereich-kopf">${appIcon(b.id)}<div><h3 id="b-${b.id}">${esc(b.name)}</h3><p>${esc(b.satz || "")}</p></div></div>
       <div class="faecher">${liste.map((r) => fachHtml(r, i++)).join("")}</div></section>`;
   }
   if (!bereich && ohneKatalog.length) {
-    html += `<section><div class="bereich-kopf"><h2>Ohne Bereich</h2><p>Neue Projekte, die noch nicht im Katalog stehen.</p></div>
+    html += `<section><div class="bereich-kopf">${appIcon("sonstiges")}<div><h3>Ohne Bereich</h3><p>Neue Projekte, die noch nicht im Katalog stehen.</p></div></div>
       <div class="faecher">${ohneKatalog.map((r) => fachHtml(r, i++)).join("")}</div></section>`;
   }
-  if (!repos.length) html += `<p class="leer">Hier liegt noch nichts. Sobald Projekte im Tresor sind, erscheinen sie als Fächer.</p>`;
+  if (!repos.length) html += `<p class="leer">Hier liegt noch nichts. Sobald Projekte im Tresor sind, erscheinen sie hier.</p>`;
   $("#ansicht").innerHTML = html;
   $$(".fach").forEach((el) => el.style.setProperty("--i", Math.min(+el.dataset.i, 24)));
   if (!$("#archiv").classList.contains("erscheinen")) zaehleHoch();
@@ -315,14 +288,13 @@ function zeigeProjekte(bereich) {
 function fachHtml(r, i) {
   const info = infoVon(r);
   const dateien = dateienVon(r).length;
-  return `<a class="fach${info.gross ? " fach-gross" : ""}" href="#/projekt/${encodeURIComponent(r.name)}" data-i="${i}">
-    <span class="fach-griff" aria-hidden="true"></span>
-    <span class="schild">${esc(bereichName(info.bereich))}</span>
-    <h3>${esc(info.titel)}</h3>
+  return `<a class="glas fach${info.gross ? " fach-gross" : ""}" href="#/projekt/${encodeURIComponent(r.name)}" data-i="${i}" data-f="${fk(info.bereich)}">
+    <span class="fach-oben">${appIcon(info.bereich)}<span class="fach-pfeil" aria-hidden="true"><svg><use href="#i-weiter"/></svg></span></span>
+    <h4>${esc(info.titel)}</h4>
     <p>${esc(info.satz)}</p>
     <span class="fach-fuss">
-      <span class="${dateien ? "hat" : ""}">${ikon("pfeil-runter", "")}${dateien ? `${dateien} ${dateien === 1 ? "Datei" : "Dateien"}` : "nur Quellcode"}</span>
-      <span>${ikon("code", "")}${vorZeit(r.pushedAt)}</span>
+      <span class="marke-klein${dateien ? " hat" : ""}">${ikon("pfeil-runter", "")}${dateien ? `${dateien} ${dateien === 1 ? "Datei" : "Dateien"}` : "Nur Quellcode"}</span>
+      <span class="marke-klein">${ikon("uhr", "")}${vorZeit(r.pushedAt)}</span>
     </span>
   </a>`;
 }
@@ -354,18 +326,18 @@ function zeigeProjekt(name) {
   const releases = r.releases?.nodes || [];
   $("#schublade-inhalt").innerHTML = `
     <header class="projekt-kopf">
-      <span class="schild">${esc(bereichName(info.bereich))}</span>
-      <h2 id="schublade-titel">${esc(info.titel)}</h2>
-      <p>${esc(info.satz)}</p>
+      ${appIcon(info.bereich, true)}
+      <div><h2 id="schublade-titel">${esc(info.titel)}</h2><small>${esc(bereichName(info.bereich))}</small></div>
     </header>
+    <p class="projekt-satz">${esc(info.satz)}</p>
     <div class="projekt-zahlen">
       <div><b>${zahl.format(commit?.history?.totalCount || 0)}</b><span>Sicherungsstände</span></div>
       <div><b>${groesse((r.diskUsage || 0) * 1024)}</b><span>Quellcode</span></div>
       <div><b>${commit ? datum(commit.committedDate) : "–"}</b><span>zuletzt gesichert</span></div>
     </div>
     <div class="aktionen">
-      ${commit ? `<button class="knopf knopf-messing knopf-klein" type="button" data-quellcode="${esc(r.name)}">${ikon("code")}Quellcode herunterladen</button>` : ""}
-      <a class="knopf knopf-leise knopf-klein" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ikon("extern")}Auf GitHub ansehen</a>
+      ${commit ? `<button class="knopf knopf-haupt knopf-klein" type="button" data-quellcode="${esc(r.name)}">${ikon("code")}Quellcode herunterladen</button>` : ""}
+      <a class="knopf knopf-glas knopf-klein" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ikon("extern")}Auf GitHub ansehen</a>
     </div>
     ${releases.length ? `<h3 class="abschnitt-titel">Fertige Dateien</h3>` + releases.map((rel) => `
       <div class="ausgabe">
@@ -386,7 +358,7 @@ async function ladeProjektInhalt(r) {
     if (!eintraege) { eintraege = await api(`/repos/${ORG}/${r.name}/contents/`); zustand.inhaltCache.set(r.name, eintraege); }
     if (!ziel.isConnected) return;
     eintraege.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, "de") : a.type === "dir" ? -1 : 1));
-    ziel.innerHTML = `<ul class="dateibaum">${eintraege.map((e) => `<li>${ikon(e.type === "dir" ? "ordner" : "notiz", "")}<span title="${esc(e.name)}">${esc(e.name)}</span></li>`).join("")}</ul>`;
+    ziel.innerHTML = `<ul class="dateibaum">${eintraege.map((e) => `<li class="${e.type === "dir" ? "ordner" : ""}">${ikon(e.type === "dir" ? "ordner" : "notiz", "")}<span title="${esc(e.name)}">${esc(e.name)}</span></li>`).join("")}</ul>`;
     const readme = eintraege.find((e) => /^readme(\.md)?$/i.test(e.name));
     if (readme) {
       let text = zustand.readmeCache.get(r.name);
@@ -401,10 +373,11 @@ async function ladeProjektInhalt(r) {
 }
 
 function dateiKnopf(a, herkunft = "") {
-  return `<button class="datei${zustand.geladen.has(a.repo + "/" + a.name) ? " fertig" : ""}" type="button" data-repo="${esc(a.repo)}" data-tag="${esc(a.tag)}" data-name="${esc(a.name)}" data-url="${esc(a.downloadUrl)}" data-groesse="${a.size}">
+  const b = infoVon(zustand.nachName.get(a.repo) || { name: a.repo }).bereich;
+  return `<button class="datei${zustand.geladen.has(a.repo + "/" + a.name) ? " fertig" : ""}" type="button" data-f="${fk(b)}" data-repo="${esc(a.repo)}" data-tag="${esc(a.tag)}" data-name="${esc(a.name)}" data-url="${esc(a.downloadUrl)}" data-groesse="${a.size}">
     <span class="datei-art">${esc(dateiArt(a.name))}</span>
     <span class="datei-name">${esc(a.name)}${herkunft ? `<span class="datei-herkunft">${herkunft}</span>` : ""}</span>
-    <span class="datei-groesse">${groesse(a.size)}</span>${ikon("pfeil-runter", "")}
+    <span class="datei-groesse">${groesse(a.size)}</span><span class="datei-laden" aria-hidden="true">${ikon("pfeil-runter", "")}</span>
   </button>`;
 }
 
@@ -431,12 +404,12 @@ const ladeleiste = $("#ladeleiste");
 function meldung(text, { fehler = false, dauer = 4200 } = {}) {
   const el = document.createElement("div");
   el.className = "meldung" + (fehler ? " fehler" : "");
-  el.innerHTML = `<span class="ring"></span><span class="meldung-text"></span>`;
+  el.innerHTML = `<span class="ring-klein"></span><span class="meldung-text"></span>`;
   $(".meldung-text", el).textContent = text;
   ladeleiste.append(el);
   const weg = () => { el.classList.add("weg"); setTimeout(() => el.remove(), 260); };
   if (dauer) setTimeout(weg, dauer);
-  return { el, weg, ring: (p) => $(".ring", el).style.setProperty("--p", p), text: (t) => ($(".meldung-text", el).textContent = t) };
+  return { el, weg, ring: (p) => $(".ring-klein", el).style.setProperty("--p", p), text: (t) => ($(".meldung-text", el).textContent = t) };
 }
 
 async function holeMitFortschritt(url, kopf, aufFortschritt, gesamt) {
@@ -526,7 +499,7 @@ function zeigeDownloads(art = "alle") {
   const liste = alle.filter((a) => filter.passt(a.name));
   const summe = liste.reduce((s, a) => s + a.size, 0);
   $("#ansicht").innerHTML = `
-    <div class="bereich-kopf"><h2>Downloads</h2><p>${liste.length} ${liste.length === 1 ? "Datei" : "Dateien"}, zusammen ${groesse(summe)}. Ein Klick lädt direkt herunter.</p></div>
+    <div class="abschnitt-kopf"><div><h2>Downloads</h2><p>${liste.length} ${liste.length === 1 ? "Datei" : "Dateien"}, zusammen ${groesse(summe)}. Ein Klick lädt direkt herunter, der Balken zeigt den Fortschritt.</p></div></div>
     <nav class="wahl" aria-label="Dateiarten">${ARTEN.map((a) => {
       const n = alle.filter((x) => a.passt(x.name)).length;
       return n ? `<a href="#/downloads/${a.id}" ${a.id === filter.id ? 'aria-current="true"' : ""}>${a.name} <small>${n}</small></a>` : "";
@@ -565,7 +538,7 @@ function baumHtml(k, aktiv, tiefe = 0) {
 async function zeigeVault(pfad) {
   const ansicht = $("#ansicht");
   if (!$(".vault", ansicht)) {
-    ansicht.innerHTML = `<div class="vault"><aside class="vault-liste" aria-label="Notizen"><input class="vault-suche" type="search" placeholder="Notizen filtern" aria-label="Notizen filtern"><div id="vault-baum"><div class="skelett"></div></div></aside><article id="vault-notiz" class="notiz"></article></div>`;
+    ansicht.innerHTML = `<div class="vault"><aside class="glas vault-liste" aria-label="Notizen"><input class="vault-suche" type="search" placeholder="Notizen filtern" aria-label="Notizen filtern"><div id="vault-baum"><div class="skelett"></div></div></aside><div class="glas vault-inhalt"><article id="vault-notiz" class="notiz"></article></div></div>`;
     $(".vault-suche", ansicht).addEventListener("input", (e) => {
       const q = e.target.value.trim().toLowerCase();
       $$(".vault-notiz", ansicht).forEach((a) => { a.hidden = q && !a.dataset.name.includes(q); });
@@ -676,28 +649,28 @@ function markdown(quelle, { titel } = {}) {
 /* ------------------------------------------------------------------ Hilfe */
 function zeigeHilfe() {
   $("#ansicht").innerHTML = `
-  <div class="bereich-kopf"><h2>Hilfe</h2><p>Was hier liegt, wie es funktioniert und wie du andere hereinlässt.</p></div>
+  <div class="abschnitt-kopf"><div><h2>Hilfe</h2><p>Was hier liegt, wie es funktioniert und wie du andere hereinlässt.</p></div></div>
   <div class="hilfe">
-    <section class="hilfe-karte"><h3>Was ist das Archiv?</h3>
+    <section class="glas hilfe-karte"><span class="kachel-icon" data-f="violett"><svg><use href="#i-stapel"/></svg></span><h3>Was ist das Archiv?</h3>
       <p>Jedes Projekt ist ein Fach. Darin liegt der <strong>Quellcode</strong> und, wenn es welche gibt, die <strong>fertigen Dateien</strong>: Programme, Plugins, Packs.</p>
       <p>Alles liegt in privaten Repos der GitHub-Organisation NoRey-Archiv. Diese Seite zeigt es nur an, sie speichert selbst nichts.</p></section>
-    <section class="hilfe-karte"><h3>Herunterladen</h3>
+    <section class="glas hilfe-karte"><span class="kachel-icon" data-f="blau"><svg><use href="#i-pfeil-runter"/></svg></span><h3>Herunterladen</h3>
       <p>Ein Klick auf eine Datei lädt sie direkt herunter, der Balken zeigt den Fortschritt. <strong>Quellcode herunterladen</strong> packt das ganze Projekt als ZIP.</p>
       <p>Klappt das direkte Laden nicht, öffnet GitHub den Download. Dafür musst du in diesem Browser bei GitHub angemeldet sein.</p></section>
-    <section class="hilfe-karte"><h3>Jemandem Zugriff geben</h3>
+    <section class="glas hilfe-karte"><span class="kachel-icon" data-f="gruen"><svg><use href="#i-personen"/></svg></span><h3>Jemandem Zugriff geben</h3>
       <ol><li>Auf GitHub <a href="https://github.com/orgs/${ORG}/people" target="_blank" rel="noopener noreferrer">die Mitglieder von NoRey-Archiv</a> öffnen und die Person einladen.</li>
       <li>Sie sieht erst einmal nichts. Unter <strong>Repositories</strong> beim gewünschten Projekt <strong>Collaborators and teams</strong> öffnen und ihr <strong>Read</strong> geben.</li>
       <li>Die Person legt sich ihren eigenen Schlüssel an, wie auf der Startseite beschrieben.</li></ol>
       <p>Wegnehmen geht genauso: Person aus dem Projekt oder aus der Organisation entfernen.</p></section>
-    <section class="hilfe-karte"><h3>Der Schlüssel</h3>
+    <section class="glas hilfe-karte"><span class="kachel-icon" data-f="gelb"><svg><use href="#i-schloss"/></svg></span><h3>Der Schlüssel</h3>
       <p>Der Schlüssel liegt nur in diesem Browser. Ohne „angemeldet bleiben“ ist er weg, sobald der Tab zu ist.</p>
       <p>Geht ein Gerät verloren: <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">Schlüssel bei GitHub sperren</a>. Damit ist er sofort wertlos.</p></section>
-    <section class="hilfe-karte"><h3>Neue Sachen sichern</h3>
+    <section class="glas hilfe-karte"><span class="kachel-icon" data-f="orange"><svg><use href="#i-uhr"/></svg></span><h3>Neue Sachen sichern</h3>
       <p>Auf dem PC im Ordner <strong>Projekte\\Tresor\\werkzeuge</strong>:</p>
       <ol><li><strong>tresor_hochladen.py --alle</strong> sichert geänderten Quellcode.</li>
       <li><strong>tresor_releases.py</strong> lädt neue fertige Dateien hoch.</li></ol>
       <p>Neue Projekte erscheinen hier von selbst. Name und Bereich stehen in <strong>daten/katalog.json</strong> im Fach Tresor-Werkzeuge.</p></section>
-    <section class="hilfe-karte"><h3>Kurzbefehle</h3>
+    <section class="glas hilfe-karte"><span class="kachel-icon" data-f="rot"><svg><use href="#i-suche"/></svg></span><h3>Kurzbefehle</h3>
       <p><strong>Strg K</strong> öffnet die Suche, <strong>Esc</strong> schließt Suche und Fächer, die <strong>Pfeiltasten</strong> wählen in der Suche aus.</p></section>
   </div>`;
 }
@@ -716,15 +689,15 @@ function sucheZeichnen() {
   const passt = (s) => !q || s.toLowerCase().includes(q);
   const projekte = zustand.repos.filter((r) => r.name !== VAULT).map((r) => ({ r, i: infoVon(r) }))
     .filter(({ r, i }) => passt(i.titel) || passt(r.name) || passt(i.satz)).slice(0, q ? 8 : 6)
-    .map(({ r, i }) => ({ titel: i.titel, unter: i.satz, art: bereichName(i.bereich), ziel: `#/projekt/${encodeURIComponent(r.name)}` }));
+    .map(({ r, i }) => ({ titel: i.titel, unter: i.satz, art: bereichName(i.bereich), b: i.bereich, ziel: `#/projekt/${encodeURIComponent(r.name)}` }));
   const dateien = q ? zustand.repos.flatMap(dateienVon).filter((a) => passt(a.name)).slice(0, 6)
-    .map((a) => ({ titel: a.name, unter: `${infoVon(zustand.nachName.get(a.repo)).titel}, ${groesse(a.size)}`, art: "Datei", ziel: `#/projekt/${encodeURIComponent(a.repo)}` })) : [];
+    .map((a) => ({ titel: a.name, unter: `${infoVon(zustand.nachName.get(a.repo)).titel}, ${groesse(a.size)}`, art: "Datei", b: infoVon(zustand.nachName.get(a.repo)).bereich, ziel: `#/projekt/${encodeURIComponent(a.repo)}` })) : [];
   const notizen = q ? zustand.vaultNotizen.filter((n) => passt(n.name)).slice(0, 6)
     .map((n) => ({ titel: n.name, unter: n.pfad.split("/").slice(0, -1).join(" / "), art: "Notiz", ziel: `#/vault/${n.pfad.split("/").map(encodeURIComponent).join("/")}` })) : [];
   sucheTreffer = [...projekte, ...dateien, ...notizen];
   sucheWahl = Math.min(sucheWahl, Math.max(0, sucheTreffer.length - 1));
   sucheListe.innerHTML = sucheTreffer.length
-    ? sucheTreffer.map((t, i) => `<li role="option" id="st-${i}" aria-selected="${i === sucheWahl}" data-i="${i}"><span><b>${esc(t.titel)}</b>${t.unter ? `<small>${esc(t.unter)}</small>` : ""}</span><span class="art">${esc(t.art)}</span></li>`).join("")
+    ? sucheTreffer.map((t, i) => `<li role="option" id="st-${i}" aria-selected="${i === sucheWahl}" data-i="${i}">${t.b ? appIcon(t.b) : `<span class="app-icon" data-f="violett"><svg><use href="#i-notiz"/></svg></span>`}<span class="treffer-text"><b>${esc(t.titel)}</b>${t.unter ? `<small>${esc(t.unter)}</small>` : ""}</span><span class="art">${esc(t.art)}</span></li>`).join("")
     : `<li class="nichts">Nichts gefunden. Probier einen anderen Begriff.</li>`;
   sucheEingabe.setAttribute("aria-activedescendant", sucheTreffer.length ? `st-${sucheWahl}` : "");
 }
@@ -759,7 +732,26 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ------------------------------------------------------------------ Start */
-baueScheibe();
+// Startseite: Leiste wird beim Scrollen zu Glas, Kacheln blenden ein
+const leisteStart = $(".leiste-start");
+addEventListener("scroll", () => leisteStart.classList.toggle("gescrollt", scrollY > 8), { passive: true });
+$$("[data-scroll]").forEach((a) => a.addEventListener("click", (e) => {
+  e.preventDefault();
+  $(a.getAttribute("href")).scrollIntoView({ behavior: ruhig.matches ? "auto" : "smooth" });
+}));
+if ("IntersectionObserver" in window && !ruhig.matches) {
+  const beob = new IntersectionObserver((eintraege) => eintraege.forEach((e) => {
+    if (e.isIntersecting) {
+      e.target.classList.add("da"); beob.unobserve(e.target);
+      setTimeout(() => e.target.classList.remove("zeigen", "da"), 1400);
+    }
+  }), { threshold: .15, rootMargin: "0px 0px -40px 0px" });
+  $$(".info-titel, .kachel, .schritte li").forEach((el, i) => {
+    el.classList.add("zeigen");
+    el.style.setProperty("--v", `${(i % 5) * 70}ms`);
+    beob.observe(el);
+  });
+}
 $("#schluessel-zeigen").addEventListener("click", (e) => {
   const sichtbar = eingabe.type === "text";
   eingabe.type = sichtbar ? "password" : "text";

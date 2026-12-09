@@ -6,134 +6,159 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://*.githubusercontent.com https://codeload.github.com; img-src 'self' data: blob: https://*.githubusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0D1C18">
+<meta name="theme-color" content="#07070a">
 <title>Archiv</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230D1C18' stroke='%23C9A35E' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23C9A35E'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffdf7e'/%3E%3Cstop offset='1' stop-color='%23a48bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%2307070a'/%3E%3Crect x='17' y='29' width='30' height='22' rx='5' fill='url(%23g)'/%3E%3Cpath d='M23 29v-6a9 9 0 0 1 18 0v6' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="stil.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true">
   <symbol id="i-suche" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
-  <symbol id="i-fach" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 14h4"/></symbol>
+  <symbol id="i-start" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
   <symbol id="i-pfeil-runter" viewBox="0 0 24 24"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-notiz" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></symbol>
   <symbol id="i-hilfe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/></symbol>
-  <symbol id="i-schloss" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-schloss" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-zu" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-extern" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
   <symbol id="i-ordner" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
   <symbol id="i-haken" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
-  <symbol id="i-zurueck" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-weiter" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-schild" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-uhr" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-personen" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.4A6.5 6.5 0 0 1 21.5 20"/></symbol>
+  <symbol id="i-stapel" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+  <!-- Bereiche -->
+  <symbol id="b-apps" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="b-packs" viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></symbol>
+  <symbol id="b-shader" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
+  <symbol id="b-plugins" viewBox="0 0 24 24"><path d="M9 3h6v3a2 2 0 1 0 4 0h0v0h2v6h-3a2 2 0 1 0 0 4h3v5H3v-5h3a2 2 0 1 0 0-4H3V6h6z"/></symbol>
+  <symbol id="b-mods" viewBox="0 0 24 24"><path d="m14.7 6.3 3 3M4 20l6.5-6.5"/><path d="M13 4.5a4.5 4.5 0 0 0 6.5 6l-6.5 6.5-3-3 6.5-6.5a4.5 4.5 0 0 0-3.5-3z"/></symbol>
+  <symbol id="b-spiele" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 4.8 6.4l-.6 2a2.6 2.6 0 0 1-4.5.9L15 15H9l-1.7 2.3a2.6 2.6 0 0 1-4.5-.9l-.6-2A5 5 0 0 1 7 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01"/></symbol>
+  <symbol id="b-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol>
+  <symbol id="b-sonstiges" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
 </svg>
 
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
 <!-- ===================== SCHLOSS ===================== -->
-<main id="schloss" class="schloss" aria-labelledby="schloss-titel">
-  <div class="tuer tuer-links" aria-hidden="true"></div>
-  <div class="tuer tuer-rechts" aria-hidden="true"></div>
+<div id="schloss" class="schloss">
+  <header class="leiste leiste-start">
+    <span class="marke"><svg aria-hidden="true"><use href="#i-schloss"/></svg>NoRey Archiv</span>
+    <a class="leiste-link" href="#so-gehts" data-scroll>So funktioniert es</a>
+  </header>
 
-  <div class="schloss-inhalt">
-    <div class="scheibe-rahmen" aria-hidden="true">
-      <div class="riegel riegel-o"></div><div class="riegel riegel-u"></div>
-      <div class="riegel riegel-l"></div><div class="riegel riegel-r"></div>
-      <svg class="scheibe" viewBox="0 0 400 400" id="scheibe">
-        <defs>
-          <radialGradient id="g-messing" cx="38%" cy="30%" r="80%">
-            <stop offset="0" stop-color="#F1D59A"/><stop offset=".45" stop-color="#C9A35E"/><stop offset="1" stop-color="#6E5426"/>
-          </radialGradient>
-          <radialGradient id="g-knauf" cx="40%" cy="32%" r="75%">
-            <stop offset="0" stop-color="#2A4C42"/><stop offset="1" stop-color="#0A1714"/>
-          </radialGradient>
-          <linearGradient id="g-glanz" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
-          </linearGradient>
-        </defs>
-        <circle cx="200" cy="200" r="196" fill="#0A1714"/>
-        <circle cx="200" cy="200" r="186" fill="url(#g-messing)"/>
-        <circle cx="200" cy="200" r="168" fill="#13281F"/>
-        <g id="scheibe-drehteil">
-          <circle cx="200" cy="200" r="164" fill="#16302A"/>
-          <g id="striche" stroke="#C9A35E" stroke-linecap="round"></g>
-          <g id="ziffern" fill="#E9D3A2" font-family="Gloock, serif" font-size="19" text-anchor="middle"></g>
-          <circle cx="200" cy="200" r="88" fill="url(#g-knauf)" stroke="#C9A35E" stroke-width="3"/>
-          <g fill="#C9A35E" opacity=".9">
-            <rect x="196" y="122" width="8" height="34" rx="4"/>
+  <main>
+    <section class="held" aria-labelledby="schloss-titel">
+      <div class="tresor-symbol" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <defs>
+            <linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdf7e"/><stop offset=".55" stop-color="#f7c948"/><stop offset="1" stop-color="#a48bff"/></linearGradient>
+            <linearGradient id="g-schloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9d9e3"/></linearGradient>
+          </defs>
+          <circle class="ring-spur" cx="60" cy="60" r="54"/>
+          <circle class="ring" cx="60" cy="60" r="54" pathLength="100"/>
+          <g class="schloss-glyph">
+            <path class="buegel" d="M47 55v-9a13 13 0 0 1 26 0v9"/>
+            <rect x="40" y="54" width="40" height="30" rx="8" fill="url(#g-schloss)"/>
+            <circle cx="60" cy="67" r="3.6" fill="#1a1a22"/><rect x="58.4" y="68" width="3.2" height="8" rx="1.6" fill="#1a1a22"/>
           </g>
-          <circle cx="200" cy="200" r="22" fill="url(#g-messing)"/>
-        </g>
-        <path d="M200 6 l10 18 h-20z" fill="#EFE8D9"/>
-        <circle cx="200" cy="200" r="186" fill="url(#g-glanz)" opacity=".5"/>
-      </svg>
-      <div class="scheibe-licht"></div>
-    </div>
+        </svg>
+      </div>
+      <p class="held-vor">Privat, verschlüsselt, immer erreichbar.</p>
+      <h1 id="schloss-titel">Alles, was du je gebaut hast.<span>An einem sicheren Ort.</span></h1>
+      <p class="held-satz">Quellcode, fertige Programme, Packs und jede Notiz. Gesichert in privaten Repos, geöffnet nur mit deinem Schlüssel.</p>
 
-    <section class="schloss-text">
-      <h1 id="schloss-titel">Das Archiv von NoRey</h1>
-      <p class="schloss-satz">Hier liegt alles, was gebaut wurde: Quellcode, fertige Programme, Packs und Notizen. Es öffnet sich nur mit einem Schlüssel.</p>
-
-      <form id="schluessel-form" class="schluessel-form" autocomplete="off" novalidate>
+      <form id="schluessel-form" class="glas schluessel-karte" autocomplete="off" novalidate>
         <label for="schluessel" class="feld-label">GitHub-Schlüssel</label>
         <div class="feld">
-          <svg class="feld-icon"><use href="#i-schloss"/></svg>
+          <svg class="feld-icon" aria-hidden="true"><use href="#i-schloss"/></svg>
           <input id="schluessel" name="schluessel" type="password" inputmode="text" spellcheck="false"
                  placeholder="github_pat_…" aria-describedby="schluessel-hinweis schluessel-fehler" required>
           <button type="button" class="feld-zeigen" id="schluessel-zeigen" aria-pressed="false" aria-label="Schlüssel anzeigen">Zeigen</button>
         </div>
-        <p id="schluessel-hinweis" class="feld-hinweis">Der Schlüssel bleibt in diesem Browser und geht nur an GitHub.</p>
         <p id="schluessel-fehler" class="feld-fehler" role="alert" hidden></p>
-        <label class="merken"><input type="checkbox" id="merken"><span class="merken-kasten"><svg><use href="#i-haken"/></svg></span>Auf diesem Gerät angemeldet bleiben</label>
-        <button type="submit" class="knopf knopf-messing" id="oeffnen"><span class="knopf-text">Archiv öffnen</span></button>
+        <div class="karte-fuss">
+          <label class="merken"><input type="checkbox" id="merken"><span class="merken-kasten"><svg aria-hidden="true"><use href="#i-haken"/></svg></span>Angemeldet bleiben</label>
+          <button type="submit" class="knopf knopf-haupt" id="oeffnen"><span class="knopf-text">Öffnen</span></button>
+        </div>
+        <p id="schluessel-hinweis" class="feld-hinweis">Der Schlüssel bleibt in diesem Browser und geht nur an GitHub.</p>
       </form>
-
-      <details class="anleitung">
-        <summary>Wie bekomme ich einen Schlüssel?</summary>
-        <ol class="schritte">
-          <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Neuen Schlüssel bei GitHub anlegen</a> und einen Namen wie „Archiv“ eintragen.</li>
-          <li>Bei <em>Resource owner</em> die Organisation <strong>NoRey-Archiv</strong> wählen.</li>
-          <li>Bei <em>Repository access</em> „All repositories“ wählen.</li>
-          <li>Unter <em>Permissions</em> bei <strong>Contents</strong> „Read-only“ einstellen. Mehr braucht es nicht.</li>
-          <li>Ablaufdatum wählen, <em>Generate token</em> klicken und den Schlüssel hier einfügen.</li>
-        </ol>
-        <p class="anleitung-fuss">Den Zugang zur Organisation gibt dir der Besitzer. Ohne Einladung zeigt auch ein gültiger Schlüssel hier nichts.</p>
-      </details>
     </section>
-  </div>
-</main>
+
+    <section id="so-gehts" class="info" aria-labelledby="info-titel">
+      <h2 id="info-titel" class="info-titel">Gebaut wie ein Tresor.<span>Benutzt wie eine App.</span></h2>
+      <div class="bento">
+        <article class="glas kachel kachel-breit" data-f="gelb">
+          <span class="kachel-icon"><svg><use href="#i-schild"/></svg></span>
+          <h3>Diese Seite weiß nichts.</h3>
+          <p>Sie ist nur die Tür. Alle Inhalte liegen in privaten Repos bei GitHub und kommen erst mit deinem Schlüssel direkt in deinen Browser. Ohne Schlüssel sieht hier jeder nur diese Startseite.</p>
+        </article>
+        <article class="glas kachel" data-f="violett">
+          <span class="kachel-icon"><svg><use href="#i-stapel"/></svg></span>
+          <h3>Alles an einem Ort</h3>
+          <p>Jedes Projekt mit Quellcode, jede fertige Datei und der ganze Notiz-Vault, durchsuchbar mit Strg K.</p>
+        </article>
+        <article class="glas kachel" data-f="blau">
+          <span class="kachel-icon"><svg><use href="#i-uhr"/></svg></span>
+          <h3>Rund um die Uhr</h3>
+          <p>Läuft auf GitHub Pages. Kein eigener Server, der ausfallen kann. Am PC, am Handy, überall.</p>
+        </article>
+        <article class="glas kachel kachel-breit" data-f="gruen">
+          <span class="kachel-icon"><svg><use href="#i-personen"/></svg></span>
+          <h3>Du entscheidest, wer reinkommt.</h3>
+          <p>Wer mitlesen darf, bekommt eine Einladung in die Organisation und Lesezugriff auf einzelne Projekte. Ein Klick nimmt ihn wieder weg. Ein verlorener Schlüssel lässt sich bei GitHub sofort sperren.</p>
+        </article>
+      </div>
+
+      <h2 class="info-titel info-titel-klein">In zwei Minuten zum Schlüssel.</h2>
+      <ol class="schritte">
+        <li class="glas"><b>1</b><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Neuen Schlüssel bei GitHub anlegen</a> und einen Namen wie „Archiv“ eintragen.</p></li>
+        <li class="glas"><b>2</b><p>Bei <em>Resource owner</em> die Organisation <strong>NoRey-Archiv</strong> wählen.</p></li>
+        <li class="glas"><b>3</b><p>Bei <em>Repository access</em> die Option <strong>All repositories</strong> wählen.</p></li>
+        <li class="glas"><b>4</b><p>Unter <em>Permissions</em> bei <strong>Contents</strong> „Read-only“ einstellen. Mehr braucht es nicht.</p></li>
+        <li class="glas"><b>5</b><p>Ablaufdatum wählen, <em>Generate token</em> klicken und den Schlüssel oben einfügen.</p></li>
+      </ol>
+      <p class="info-fuss">Ohne Einladung in die Organisation zeigt auch ein gültiger Schlüssel hier nichts an.</p>
+    </section>
+  </main>
+</div>
 
 <!-- ===================== ARCHIV ===================== -->
 <div id="archiv" class="archiv" hidden>
-  <nav class="schiene" aria-label="Hauptbereiche">
-    <a class="marke" href="#/" aria-label="Archiv, Übersicht">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="20" r="6" fill="currentColor"/><path d="M20 3v5" stroke="currentColor" stroke-width="2.5"/></svg>
-    </a>
-    <a href="#/" data-ziel="projekte" class="schiene-link"><svg><use href="#i-fach"/></svg><span>Projekte</span></a>
-    <a href="#/downloads" data-ziel="downloads" class="schiene-link"><svg><use href="#i-pfeil-runter"/></svg><span>Downloads</span></a>
-    <a href="#/vault" data-ziel="vault" class="schiene-link"><svg><use href="#i-notiz"/></svg><span>Notizen</span></a>
-    <a href="#/hilfe" data-ziel="hilfe" class="schiene-link"><svg><use href="#i-hilfe"/></svg><span>Hilfe</span></a>
-    <button class="schiene-link schiene-zu" id="abschliessen" type="button"><svg><use href="#i-schloss"/></svg><span>Abschließen</span></button>
-  </nav>
-
-  <div class="buehne">
-    <header class="kopf">
-      <div class="kopf-gruss">
-        <p class="gruss" id="gruss"></p>
-        <p class="gruss-unter" id="gruss-unter"></p>
-      </div>
-      <button class="suche-knopf" id="suche-oeffnen" type="button" aria-keyshortcuts="Control+K">
-        <svg><use href="#i-suche"/></svg><span>Suchen</span><kbd>Strg K</kbd>
+  <header class="leiste leiste-archiv">
+    <a class="marke" href="#/"><svg aria-hidden="true"><use href="#i-schloss"/></svg>NoRey Archiv</a>
+    <nav class="nav" aria-label="Hauptbereiche">
+      <a href="#/" data-ziel="projekte" class="nav-link"><svg aria-hidden="true"><use href="#i-start"/></svg><span>Übersicht</span></a>
+      <a href="#/downloads" data-ziel="downloads" class="nav-link"><svg aria-hidden="true"><use href="#i-pfeil-runter"/></svg><span>Downloads</span></a>
+      <a href="#/vault" data-ziel="vault" class="nav-link"><svg aria-hidden="true"><use href="#i-notiz"/></svg><span>Notizen</span></a>
+      <a href="#/hilfe" data-ziel="hilfe" class="nav-link"><svg aria-hidden="true"><use href="#i-hilfe"/></svg><span>Hilfe</span></a>
+    </nav>
+    <div class="leiste-rechts">
+      <button class="suche-knopf" id="suche-oeffnen" type="button" aria-keyshortcuts="Control+K" aria-label="Suchen">
+        <svg aria-hidden="true"><use href="#i-suche"/></svg><span>Suchen</span><kbd>Strg K</kbd>
       </button>
-    </header>
+      <button class="rund-knopf" id="abschliessen" type="button" aria-label="Abschließen" title="Abschließen"><svg aria-hidden="true"><use href="#i-schloss"/></svg></button>
+    </div>
+  </header>
+
+  <main class="buehne">
+    <section class="kopf">
+      <h1 class="gruss" id="gruss"></h1>
+      <p class="gruss-unter" id="gruss-unter"></p>
+    </section>
     <div id="ansicht" class="ansicht" tabindex="-1"></div>
-  </div>
+  </main>
 
   <aside id="schublade" class="schublade" role="dialog" aria-modal="true" aria-labelledby="schublade-titel" hidden>
     <div class="schublade-schatten" data-zu></div>
     <div class="schublade-koerper" tabindex="-1">
-      <button class="schublade-zu" type="button" data-zu aria-label="Schließen"><svg><use href="#i-zu"/></svg></button>
+      <button class="schublade-zu" type="button" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#i-zu"/></svg></button>
       <div id="schublade-inhalt"></div>
     </div>
   </aside>
@@ -141,7 +166,7 @@
   <div id="suche" class="suche" role="dialog" aria-modal="true" aria-label="Suche" hidden>
     <div class="suche-schatten" data-zu></div>
     <div class="suche-koerper">
-      <div class="suche-feld"><svg><use href="#i-suche"/></svg>
+      <div class="suche-feld"><svg aria-hidden="true"><use href="#i-suche"/></svg>
         <input id="suche-eingabe" type="search" placeholder="Projekt, Datei oder Notiz" autocomplete="off" spellcheck="false" aria-controls="suche-liste">
         <kbd>Esc</kbd></div>
       <ul id="suche-liste" class="suche-liste" role="listbox"></ul>
