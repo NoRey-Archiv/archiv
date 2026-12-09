@@ -92,6 +92,36 @@ function dateiArt(name) {
   const e = name.split(".").pop().toLowerCase();
   return ({ exe: "EXE", jar: "JAR", zip: "ZIP", apk: "APK", png: "PNG", schem: "SCHEM", gpg: "GPG", "7z": "7Z" })[e] || e.slice(0, 4).toUpperCase();
 }
+/* ------------------------------------------------------------------ Bilder (aus dem privaten Repo, erst nach dem Schlüssel) */
+const bildCache = new Map();
+function bildUrl(pfad) {
+  if (!bildCache.has(pfad)) {
+    const url = `${API}/repos/${ORG}/${KATALOG.repo}/contents/${pfad.split("/").map(encodeURIComponent).join("/")}`;
+    bildCache.set(pfad, fetch(url, { headers: { Authorization: `Bearer ${zustand.schluessel}`, Accept: "application/vnd.github.raw" } })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then((b) => URL.createObjectURL(b)).catch(() => null));
+  }
+  return bildCache.get(pfad);
+}
+async function fuelleBild(img) {
+  const url = await bildUrl(img.dataset.bild);
+  if (!url) { img.closest(".bild-rahmen")?.classList.add("ohne"); return; }
+  img.addEventListener("load", () => img.classList.add("da"), { once: true });
+  img.src = url;
+}
+const bildBeob = "IntersectionObserver" in window
+  ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { bildBeob.unobserve(e.target); fuelleBild(e.target); } }), { rootMargin: "400px" })
+  : null;
+function bilderLaden(wurzel) { $$("img[data-bild]:not([src])", wurzel).forEach((img) => (bildBeob ? bildBeob.observe(img) : fuelleBild(img))); }
+new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && bilderLaden(n))))
+  .observe(document.body, { childList: true, subtree: true });
+const bildTag = (pfad, alt = "") => `<img data-bild="${esc(pfad)}" alt="${esc(alt)}" decoding="async" draggable="false">`;
+function projektIcon(name, gross = false) {
+  const k = zustand.katalog?.projekte?.[name] || {};
+  const b = k.bereich || "sonstiges";
+  return k.logo ? `<span class="app-icon logo${gross ? " gross" : ""}" data-f="${fk(b)}">${bildTag(k.logo)}</span>` : appIcon(b, gross);
+}
+
 function ikon(id, klasse = "ikon") { return `<svg class="${klasse}" aria-hidden="true"><use href="#i-${id}"/></svg>`; }
 
 /* ------------------------------------------------------------------ Schloss */
@@ -185,7 +215,8 @@ function grussSetzen() {
 
 function infoVon(repo) {
   const k = zustand.katalog?.projekte?.[repo.name] || {};
-  return { titel: k.titel || repo.name, bereich: k.bereich || "sonstiges", satz: k.satz || repo.description || "", gross: !!k.gross };
+  return { titel: k.titel || repo.name, bereich: k.bereich || "sonstiges", satz: k.satz || repo.description || "", gross: !!k.gross,
+    logo: k.logo || "", cover: k.bild || "", galerie: k.galerie || [], format: k.format || 0 };
 }
 function bereichName(id) { return zustand.katalog?.bereiche?.find((b) => b.id === id)?.name || "Sonstiges"; }
 function dateienVon(repo) {
@@ -247,6 +278,7 @@ function zeigeProjekte(bereich) {
   const neueDateien = [...alleDateien].sort((a, b) => new Date(b.datum) - new Date(a.datum)).slice(0, 5);
 
   let html = "";
+  if (!bereich) html += highlightsHtml(repos);
   if (!bereich) html += `
   <section class="uebersicht" aria-label="Archiv auf einen Blick">
     <div class="glas zahl" data-f="violett"><span class="zahl-kopf"><svg><use href="#i-start"/></svg>Projekte</span><b data-zahl="${repos.length}">${repos.length}</b></div>
@@ -254,10 +286,10 @@ function zeigeProjekte(bereich) {
     <div class="glas zahl" data-f="gruen"><span class="zahl-kopf"><svg><use href="#i-uhr"/></svg>Sicherungsstände</span><b data-zahl="${commits}">${zahl.format(commits)}</b></div>
     <div class="glas zahl" data-f="gelb"><span class="zahl-kopf"><svg><use href="#i-stapel"/></svg>Gesichert</span><b>${groesse(groesseGesamt)}</b></div>
     <div class="glas verlauf"><h2>Zuletzt gesichert</h2>
-      ${repos.slice(0, 5).map((r) => { const i = infoVon(r); return `<a class="zeile" href="#/projekt/${encodeURIComponent(r.name)}">${appIcon(i.bereich)}<span class="zeile-text"><b>${esc(i.titel)}</b><small>${esc(bereichName(i.bereich))}</small></span><time datetime="${r.pushedAt}">${vorZeit(r.pushedAt)}</time><svg aria-hidden="true"><use href="#i-weiter"/></svg></a>`; }).join("")}
+      ${repos.slice(0, 5).map((r) => { const i = infoVon(r); return `<a class="zeile" href="#/projekt/${encodeURIComponent(r.name)}">${projektIcon(r.name)}<span class="zeile-text"><b>${esc(i.titel)}</b><small>${esc(bereichName(i.bereich))}</small></span><time datetime="${r.pushedAt}">${vorZeit(r.pushedAt)}</time><svg aria-hidden="true"><use href="#i-weiter"/></svg></a>`; }).join("")}
     </div>
     <div class="glas neu-dateien"><h2>Neueste Dateien <a href="#/downloads">Alle ansehen</a></h2>
-      ${neueDateien.length ? neueDateien.map((a) => { const i = infoVon(zustand.nachName.get(a.repo)); return `<a class="zeile" href="#/projekt/${encodeURIComponent(a.repo)}">${appIcon(i.bereich)}<span class="zeile-text"><b>${esc(a.name)}</b><small>${esc(i.titel)}</small></span><span class="rechts">${groesse(a.size)}</span><svg aria-hidden="true"><use href="#i-weiter"/></svg></a>`; }).join("") : `<p class="leer">Noch keine fertigen Dateien.</p>`}
+      ${neueDateien.length ? neueDateien.map((a) => { const i = infoVon(zustand.nachName.get(a.repo)); return `<a class="zeile" href="#/projekt/${encodeURIComponent(a.repo)}">${projektIcon(a.repo)}<span class="zeile-text"><b>${esc(a.name)}</b><small>${esc(i.titel)}</small></span><span class="rechts">${groesse(a.size)}</span><svg aria-hidden="true"><use href="#i-weiter"/></svg></a>`; }).join("") : `<p class="leer">Noch keine fertigen Dateien.</p>`}
     </div>
   </section>`;
 
@@ -283,18 +315,98 @@ function zeigeProjekte(bereich) {
   $("#ansicht").innerHTML = html;
   $$(".fach").forEach((el) => el.style.setProperty("--i", Math.min(+el.dataset.i, 24)));
   if (!$("#archiv").classList.contains("erscheinen")) zaehleHoch();
+  sliderStart();
+}
+
+/* ------------------------------------------------------------------ Highlights (großer Slider) */
+let sliderTakt = 0, sliderNr = 0;
+function highlightsHtml(repos) {
+  const wunsch = zustand.katalog?.highlights || [];
+  let liste = wunsch.map((n) => zustand.nachName.get(n)).filter((r) => r && infoVon(r).cover);
+  if (!liste.length) liste = repos.filter((r) => { const i = infoVon(r); return i.cover && i.format >= 1.2 && i.format <= 2.4; })
+    .sort((a, b) => infoVon(b).gross - infoVon(a).gross).slice(0, 6);
+  if (!liste.length) return "";
+  sliderNr = 0;
+  return `<section class="highlights" aria-roledescription="Karussell" aria-label="Highlights">
+    ${liste.map((r, n) => {
+      const i = infoVon(r), datei = dateienVon(r)[0];
+      return `<article class="slide${n === 0 ? " aktiv" : ""}" data-f="${fk(i.bereich)}" aria-roledescription="Folie" aria-label="${n + 1} von ${liste.length}: ${esc(i.titel)}" ${n ? 'aria-hidden="true"' : ""}>
+        <div class="slide-bild bild-rahmen${i.format > 2.4 || i.format < 1.1 ? " eng" : ""}">${bildTag(i.cover)}</div>
+        <div class="slide-text">
+          <span class="slide-marke">${projektIcon(r.name)}<span>${esc(bereichName(i.bereich))}</span></span>
+          <h2>${esc(i.titel)}</h2>
+          <p>${esc(i.satz)}</p>
+          <div class="aktionen">
+            <a class="knopf knopf-haupt" href="#/projekt/${encodeURIComponent(r.name)}" ${n ? 'tabindex="-1"' : ""}>Ansehen</a>
+            ${datei ? `<button class="knopf knopf-glas" type="button" data-laden data-repo="${esc(r.name)}" data-tag="${esc(datei.tag)}" data-name="${esc(datei.name)}" data-url="${esc(datei.downloadUrl)}" data-groesse="${datei.size}" ${n ? 'tabindex="-1"' : ""}>${ikon("pfeil-runter")}Herunterladen <small>${groesse(datei.size)}</small></button>` : ""}
+          </div>
+        </div>
+      </article>`;
+    }).join("")}
+    ${liste.length > 1 ? `<div class="slide-steuer">
+      <button class="slide-pfeil" type="button" data-slide="-1" aria-label="Vorheriges Highlight"><svg aria-hidden="true"><use href="#i-weiter"/></svg></button>
+      <div class="slide-punkte">${liste.map((r, n) => `<button type="button" data-punkt="${n}" aria-label="Highlight ${n + 1}" ${n === 0 ? 'aria-current="true"' : ""}><i></i></button>`).join("")}</div>
+      <button class="slide-pfeil" type="button" data-slide="1" aria-label="Nächstes Highlight"><svg aria-hidden="true"><use href="#i-weiter"/></svg></button>
+    </div>` : ""}
+  </section>`;
+}
+function sliderZeige(nr) {
+  const slides = $$(".highlights .slide");
+  if (!slides.length) return;
+  sliderNr = (nr + slides.length) % slides.length;
+  slides.forEach((s, n) => {
+    const an = n === sliderNr;
+    s.classList.toggle("aktiv", an);
+    an ? s.removeAttribute("aria-hidden") : s.setAttribute("aria-hidden", "true");
+    $$("a, button", s).forEach((b) => (an ? b.removeAttribute("tabindex") : b.setAttribute("tabindex", "-1")));
+  });
+  $$(".slide-punkte button").forEach((b, n) => (n === sliderNr ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
+}
+function sliderStart() {
+  clearInterval(sliderTakt);
+  const h = $(".highlights");
+  if (!h || ruhig.matches || $$(".slide", h).length < 2) return;
+  let pause = false;
+  h.addEventListener("pointerenter", () => (pause = true));
+  h.addEventListener("pointerleave", () => (pause = false));
+  h.addEventListener("focusin", () => (pause = true));
+  h.addEventListener("focusout", () => (pause = false));
+  sliderTakt = setInterval(() => { if (!pause && !document.hidden && h.isConnected) sliderZeige(sliderNr + 1); }, 7000);
+  // Wischen am Handy
+  let x0 = null;
+  h.addEventListener("touchstart", (e) => (x0 = e.touches[0].clientX), { passive: true });
+  h.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) sliderZeige(sliderNr + (dx < 0 ? 1 : -1)); x0 = null; });
+}
+
+// Nur ein Logo vorhanden: Logo groß, dahinter dasselbe Bild verschwommen
+function logoBild(klasse, info, tag = "span") {
+  return `<${tag} class="${klasse} bild-rahmen logo-buehne" data-f="${fk(info.bereich)}">${bildTag(info.logo)}${bildTag(info.logo, info.titel)}</${tag}>`;
+}
+
+// Titelbild für Projekte ohne eigene Bilder: Monogramm, Licht je Projekt leicht anders
+function erzeugtesBild(klasse, info, name, tag = "span") {
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const buchstaben = info.titel.replace(/[^A-Za-zÄÖÜäöü0-9 ]/g, "").split(/\s+/).filter(Boolean);
+  const mono = (buchstaben.length > 1 && !/^\d/.test(buchstaben[1]) ? buchstaben[0][0] + buchstaben[1][0] : (buchstaben[0] || "?").slice(0, 2)).toUpperCase();
+  return `<${tag} class="${klasse} erzeugt" data-f="${fk(info.bereich)}" data-licht="${h % 4}" aria-hidden="true">${bereichIkon(info.bereich)}<b>${esc(mono)}</b></${tag}>`;
 }
 
 function fachHtml(r, i) {
   const info = infoVon(r);
   const dateien = dateienVon(r).length;
-  return `<a class="glas fach${info.gross ? " fach-gross" : ""}" href="#/projekt/${encodeURIComponent(r.name)}" data-i="${i}" data-f="${fk(info.bereich)}">
-    <span class="fach-oben">${appIcon(info.bereich)}<span class="fach-pfeil" aria-hidden="true"><svg><use href="#i-weiter"/></svg></span></span>
-    <h4>${esc(info.titel)}</h4>
-    <p>${esc(info.satz)}</p>
-    <span class="fach-fuss">
-      <span class="marke-klein${dateien ? " hat" : ""}">${ikon("pfeil-runter", "")}${dateien ? `${dateien} ${dateien === 1 ? "Datei" : "Dateien"}` : "Nur Quellcode"}</span>
-      <span class="marke-klein">${ikon("uhr", "")}${vorZeit(r.pushedAt)}</span>
+  const bild = info.cover ? `<span class="fach-bild bild-rahmen${info.format > 2.4 || info.format < 1.1 ? " eng" : ""}">${bildTag(info.cover)}</span>`
+    : info.logo ? logoBild("fach-bild", info)
+    : erzeugtesBild("fach-bild", info, r.name);
+  return `<a class="glas fach${info.gross ? " fach-gross" : ""} mit-bild" href="#/projekt/${encodeURIComponent(r.name)}" data-i="${i}" data-f="${fk(info.bereich)}">
+    ${bild}
+    <span class="fach-koerper">
+      <span class="fach-oben">${projektIcon(r.name)}<span class="fach-pfeil" aria-hidden="true"><svg><use href="#i-weiter"/></svg></span></span>
+      <h4>${esc(info.titel)}</h4>
+      <p>${esc(info.satz)}</p>
+      <span class="fach-fuss">
+        <span class="marke-klein${dateien ? " hat" : ""}">${ikon("pfeil-runter", "")}${dateien ? `${dateien} ${dateien === 1 ? "Datei" : "Dateien"}` : "Nur Quellcode"}</span>
+        <span class="marke-klein">${ikon("uhr", "")}${vorZeit(r.pushedAt)}</span>
+      </span>
     </span>
   </a>`;
 }
@@ -324,9 +436,11 @@ function zeigeProjekt(name) {
   const info = infoVon(r);
   const commit = r.defaultBranchRef?.target;
   const releases = r.releases?.nodes || [];
+  const bilder = [info.cover, ...info.galerie].filter(Boolean);
   $("#schublade-inhalt").innerHTML = `
+    ${!info.cover && info.logo ? logoBild("projekt-titelbild", info, "div") : info.cover ? `<div class="projekt-titelbild bild-rahmen${info.format > 2.4 || info.format < 1.1 ? " eng" : ""}" data-f="${fk(info.bereich)}">${bildTag(info.cover, info.titel)}</div>` : erzeugtesBild("projekt-titelbild", info, r.name, "div")}
     <header class="projekt-kopf">
-      ${appIcon(info.bereich, true)}
+      ${projektIcon(r.name, true)}
       <div><h2 id="schublade-titel">${esc(info.titel)}</h2><small>${esc(bereichName(info.bereich))}</small></div>
     </header>
     <p class="projekt-satz">${esc(info.satz)}</p>
@@ -344,9 +458,12 @@ function zeigeProjekt(name) {
         <div class="ausgabe-kopf"><b>${esc(rel.name || rel.tagName)}</b><time datetime="${rel.createdAt}">${datum(rel.createdAt)}</time></div>
         ${rel.releaseAssets.nodes.map((a) => dateiKnopf({ ...a, tag: rel.tagName, repo: r.name })).join("")}
       </div>`).join("") : ""}
+    ${bilder.length ? `<h3 class="abschnitt-titel">Bilder</h3>
+    <div class="galerie">${bilder.map((b, n) => `<button class="galerie-bild bild-rahmen" type="button" data-gross="${n}" aria-label="Bild ${n + 1} groß ansehen">${bildTag(b)}</button>`).join("")}</div>` : ""}
     <h3 class="abschnitt-titel">Inhalt</h3>
     <div id="projekt-inhalt"><div class="skelett"></div></div>
     <div id="projekt-readme"></div>`;
+  zustand.galerie = bilder;
   schubladeAuf();
   ladeProjektInhalt(r);
 }
@@ -398,6 +515,39 @@ function schubladeZu(hashZurueck = true) {
   setTimeout(() => { schublade.hidden = true; schublade.classList.remove("zu"); }, ruhig.matches ? 0 : 270);
   schubladeVorher?.focus?.({ preventScroll: true });
 }
+
+/* ------------------------------------------------------------------ Großansicht */
+let grossNr = 0, grossVorher = null;
+function grossAuf(nr) {
+  let lb = $("#grossansicht");
+  if (!lb) {
+    lb = document.createElement("div");
+    lb.id = "grossansicht"; lb.className = "grossansicht"; lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true"); lb.setAttribute("aria-label", "Bild");
+    lb.innerHTML = `<div class="gross-schatten" data-gross-zu></div>
+      <figure class="gross-figur"><img alt=""></figure>
+      <button class="rund-knopf gross-zu" type="button" data-gross-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#i-zu"/></svg></button>
+      <button class="rund-knopf gross-pfeil links" type="button" data-gross-weiter="-1" aria-label="Vorheriges Bild"><svg aria-hidden="true"><use href="#i-weiter"/></svg></button>
+      <button class="rund-knopf gross-pfeil" type="button" data-gross-weiter="1" aria-label="Nächstes Bild"><svg aria-hidden="true"><use href="#i-weiter"/></svg></button>
+      <span class="gross-zahl"></span>`;
+    document.body.append(lb);
+  }
+  grossVorher = document.activeElement;
+  lb.hidden = false;
+  grossZeige(nr);
+  $(".gross-zu", lb).focus();
+}
+async function grossZeige(nr) {
+  const liste = zustand.galerie || [];
+  if (!liste.length) return;
+  grossNr = (nr + liste.length) % liste.length;
+  const lb = $("#grossansicht"), img = $("img", lb);
+  img.classList.remove("da");
+  const url = await bildUrl(liste[grossNr]);
+  if (url) { img.src = url; requestAnimationFrame(() => img.classList.add("da")); }
+  $(".gross-zahl", lb).textContent = liste.length > 1 ? `${grossNr + 1} von ${liste.length}` : "";
+  $$(".gross-pfeil", lb).forEach((b) => (b.hidden = liste.length < 2));
+}
+function grossZu() { const lb = $("#grossansicht"); if (lb && !lb.hidden) { lb.hidden = true; grossVorher?.focus?.({ preventScroll: true }); return true; } return false; }
 
 /* ------------------------------------------------------------------ Herunterladen */
 const ladeleiste = $("#ladeleiste");
@@ -475,8 +625,17 @@ async function ladeQuellcode(knopf) {
 }
 
 document.addEventListener("click", (e) => {
-  const d = e.target.closest(".datei[data-repo]");
+  const d = e.target.closest(".datei[data-repo], [data-laden]");
   if (d) { ladeDatei(d); return; }
+  const s = e.target.closest("[data-slide]");
+  if (s) { sliderZeige(sliderNr + +s.dataset.slide); return; }
+  const pk = e.target.closest("[data-punkt]");
+  if (pk) { sliderZeige(+pk.dataset.punkt); return; }
+  const gb = e.target.closest("[data-gross]");
+  if (gb) { grossAuf(+gb.dataset.gross); return; }
+  if (e.target.closest("[data-gross-zu]")) { grossZu(); return; }
+  const gw = e.target.closest("[data-gross-weiter]");
+  if (gw) { grossZeige(grossNr + +gw.dataset.grossWeiter); return; }
   const q = e.target.closest("[data-quellcode]");
   if (q) { ladeQuellcode(q); return; }
   if (e.target.closest("[data-zu]") && e.target.closest("#schublade")) schubladeZu();
@@ -689,15 +848,15 @@ function sucheZeichnen() {
   const passt = (s) => !q || s.toLowerCase().includes(q);
   const projekte = zustand.repos.filter((r) => r.name !== VAULT).map((r) => ({ r, i: infoVon(r) }))
     .filter(({ r, i }) => passt(i.titel) || passt(r.name) || passt(i.satz)).slice(0, q ? 8 : 6)
-    .map(({ r, i }) => ({ titel: i.titel, unter: i.satz, art: bereichName(i.bereich), b: i.bereich, ziel: `#/projekt/${encodeURIComponent(r.name)}` }));
+    .map(({ r, i }) => ({ titel: i.titel, unter: i.satz, art: bereichName(i.bereich), b: i.bereich, repo: r.name, ziel: `#/projekt/${encodeURIComponent(r.name)}` }));
   const dateien = q ? zustand.repos.flatMap(dateienVon).filter((a) => passt(a.name)).slice(0, 6)
-    .map((a) => ({ titel: a.name, unter: `${infoVon(zustand.nachName.get(a.repo)).titel}, ${groesse(a.size)}`, art: "Datei", b: infoVon(zustand.nachName.get(a.repo)).bereich, ziel: `#/projekt/${encodeURIComponent(a.repo)}` })) : [];
+    .map((a) => ({ titel: a.name, unter: `${infoVon(zustand.nachName.get(a.repo)).titel}, ${groesse(a.size)}`, art: "Datei", b: infoVon(zustand.nachName.get(a.repo)).bereich, repo: a.repo, ziel: `#/projekt/${encodeURIComponent(a.repo)}` })) : [];
   const notizen = q ? zustand.vaultNotizen.filter((n) => passt(n.name)).slice(0, 6)
     .map((n) => ({ titel: n.name, unter: n.pfad.split("/").slice(0, -1).join(" / "), art: "Notiz", ziel: `#/vault/${n.pfad.split("/").map(encodeURIComponent).join("/")}` })) : [];
   sucheTreffer = [...projekte, ...dateien, ...notizen];
   sucheWahl = Math.min(sucheWahl, Math.max(0, sucheTreffer.length - 1));
   sucheListe.innerHTML = sucheTreffer.length
-    ? sucheTreffer.map((t, i) => `<li role="option" id="st-${i}" aria-selected="${i === sucheWahl}" data-i="${i}">${t.b ? appIcon(t.b) : `<span class="app-icon" data-f="violett"><svg><use href="#i-notiz"/></svg></span>`}<span class="treffer-text"><b>${esc(t.titel)}</b>${t.unter ? `<small>${esc(t.unter)}</small>` : ""}</span><span class="art">${esc(t.art)}</span></li>`).join("")
+    ? sucheTreffer.map((t, i) => `<li role="option" id="st-${i}" aria-selected="${i === sucheWahl}" data-i="${i}">${t.repo ? projektIcon(t.repo) : t.b ? appIcon(t.b) : `<span class="app-icon" data-f="violett"><svg><use href="#i-notiz"/></svg></span>`}<span class="treffer-text"><b>${esc(t.titel)}</b>${t.unter ? `<small>${esc(t.unter)}</small>` : ""}</span><span class="art">${esc(t.art)}</span></li>`).join("")
     : `<li class="nichts">Nichts gefunden. Probier einen anderen Begriff.</li>`;
   sucheEingabe.setAttribute("aria-activedescendant", sucheTreffer.length ? `st-${sucheWahl}` : "");
 }
@@ -719,7 +878,9 @@ sucheListe.addEventListener("pointermove", (e) => {
 document.addEventListener("keydown", (e) => {
   if ($("#archiv").hidden) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); suche.hidden ? sucheAuf() : sucheZu(); return; }
-  if (e.key === "Escape") { if (!suche.hidden) sucheZu(); else if (!schublade.hidden) schubladeZu(); return; }
+  const lbOffen = $("#grossansicht") && !$("#grossansicht").hidden;
+  if (lbOffen && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { grossZeige(grossNr + (e.key === "ArrowRight" ? 1 : -1)); return; }
+  if (e.key === "Escape") { if (grossZu()) return; if (!suche.hidden) sucheZu(); else if (!schublade.hidden) schubladeZu(); return; }
   if (e.key === "Tab") {
     const kasten = !suche.hidden ? $(".suche-koerper") : !schublade.hidden ? $(".schublade-koerper") : null;
     if (!kasten) return;
