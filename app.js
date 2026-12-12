@@ -1,5 +1,5 @@
 // Tresor-Seite: öffentliche Hülle ohne Daten. Alles Inhaltliche kommt erst nach dem Schlüssel von GitHub.
-import { starte as polarlicht } from "./polarlicht.js";
+import { starte as polarlicht } from "./polarlicht.js?v=202612121531";
 const ORG = "NoRey-Archiv";
 const VAULT = "obsidian-vault";
 const KATALOG = { repo: "tresor", pfad: "daten/katalog.json" };
@@ -197,8 +197,10 @@ async function tuerAuf() {
   schloss.classList.add("offen");
   await warte(750);
   if (!ruhig.matches) {
-    await schloss.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.04)" }],
-      { duration: 450, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }).finished;
+    const ende = schloss.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.04)" }],
+      { duration: 450, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }).finished
+      .then(() => {}, () => {}); // nie ewig warten (z. B. Tab im Hintergrund)
+    await Promise.race([ende, new Promise((r) => setTimeout(r, 700))]);
   }
   schloss.hidden = true;
   leinwand?.dispatchEvent(new Event("stopp"));
