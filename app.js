@@ -1,5 +1,5 @@
 // Tresor-Seite: öffentliche Hülle ohne Daten. Alles Inhaltliche kommt erst nach dem Schlüssel von GitHub.
-import { starte as polarlicht } from "./polarlicht.js?v=202612121531";
+import { starte as polarlicht } from "./polarlicht.js?v=202612121532";
 const ORG = "NoRey-Archiv";
 const VAULT = "obsidian-vault";
 const KATALOG = { repo: "tresor", pfad: "daten/katalog.json" };
@@ -23,9 +23,9 @@ function stoerung(text) {
   box.innerHTML = `<b>Hier ist etwas schiefgelaufen.</b>Lade die Seite neu. Bleibt es, mach ein Bildschirmfoto von dieser Meldung.<br><code>${esc(text)}</code>`;
   document.body.append(box);
 }
-const harmlos = (t) => /ResizeObserver loop|AbortError|aborted/i.test(t);
+const harmlos = (t) => /ResizeObserver loop|AbortError|aborted|Transition|InvalidStateError/i.test(t);
 addEventListener("error", (e) => { const t = e.message || "Unbekannter Fehler"; if (!harmlos(t)) stoerung(t); });
-addEventListener("unhandledrejection", (e) => { const t = String(e.reason?.message || e.reason); if (!harmlos(t) && e.reason?.name !== "AbortError") stoerung(t); });
+addEventListener("unhandledrejection", (e) => { const t = String(e.reason?.message || e.reason); if (!harmlos(t) && !["AbortError", "InvalidStateError"].includes(e.reason?.name)) stoerung(t); });
 
 const zustand = {
   schluessel: null, nutzer: null, katalog: null, repos: [], nachName: new Map(),
