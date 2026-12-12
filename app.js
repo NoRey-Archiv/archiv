@@ -15,6 +15,18 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const warte = (ms) => new Promise((r) => setTimeout(r, ruhig.matches ? 0 : ms));
 
+// Geht im Archiv etwas schief, steht eine Meldung da statt einer leeren Seite
+function stoerung(text) {
+  if ($(".stoerung")) return;
+  const box = document.createElement("div");
+  box.className = "stoerung"; box.setAttribute("role", "alert");
+  box.innerHTML = `<b>Hier ist etwas schiefgelaufen.</b>Lade die Seite neu. Bleibt es, mach ein Bildschirmfoto von dieser Meldung.<br><code>${esc(text)}</code>`;
+  document.body.append(box);
+}
+const harmlos = (t) => /ResizeObserver loop|AbortError|aborted/i.test(t);
+addEventListener("error", (e) => { const t = e.message || "Unbekannter Fehler"; if (!harmlos(t)) stoerung(t); });
+addEventListener("unhandledrejection", (e) => { const t = String(e.reason?.message || e.reason); if (!harmlos(t) && e.reason?.name !== "AbortError") stoerung(t); });
+
 const zustand = {
   schluessel: null, nutzer: null, katalog: null, repos: [], nachName: new Map(),
   vaultBaum: null, vaultNotizen: [], geladen: new Set(), notizCache: new Map(), readmeCache: new Map(), inhaltCache: new Map(),
@@ -167,6 +179,7 @@ async function oeffnen(schluessel, { gemerkt = false } = {}) {
     }
     await tuerAuf();
   } catch (e) {
+    if (schloss.hidden) { stoerung(String(e?.message || e)); return; } // Tresor war schon offen
     zustand.schluessel = null;
     sessionStorage.removeItem("archiv-schluessel");
     if (gemerkt && e.status === 401) localStorage.removeItem("archiv-schluessel");
@@ -184,7 +197,7 @@ async function tuerAuf() {
   schloss.classList.add("offen");
   await warte(750);
   if (!ruhig.matches) {
-    await schloss.animate([{ opacity: 1, transform: "none", filter: "blur(0)" }, { opacity: 0, transform: "scale(1.04)", filter: "blur(10px)" }],
+    await schloss.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.04)" }],
       { duration: 450, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }).finished;
   }
   schloss.hidden = true;

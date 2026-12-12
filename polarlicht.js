@@ -66,7 +66,9 @@ function istSoftware(gl) {
 }
 
 export function starte(canvas) {
+  canvas.addEventListener("stopp", () => { canvas.dataset.aus = "1"; }, { once: true });
   const los = () => {
+    if (canvas.dataset.aus) return;
     if ("requestIdleCallback" in window) requestIdleCallback(() => einrichten(canvas), { timeout: 1500 });
     else setTimeout(() => einrichten(canvas), 300);
   };
@@ -75,6 +77,7 @@ export function starte(canvas) {
 }
 
 function einrichten(canvas) {
+  if (canvas.dataset.aus) return;
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power", preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: true });
   if (!gl || istSoftware(gl)) return;
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
@@ -93,6 +96,7 @@ function einrichten(canvas) {
 }
 
 function loslegen(canvas, gl, prog) {
+  if (canvas.dataset.aus) { gl.getExtension("WEBGL_lose_context")?.loseContext(); return; }
   gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -148,8 +152,12 @@ function loslegen(canvas, gl, prog) {
     const r = canvas.getBoundingClientRect();
     maus.zx = (e.clientX - r.left) / r.width; maus.zy = 1 - (e.clientY - r.top) / r.height;
   }, { passive: true });
-  // Nach dem Öffnen des Tresors wird nichts mehr gezeichnet
-  canvas.addEventListener("stopp", () => { aus = true; }, { once: true });
+  // Nach dem Öffnen des Tresors: Grafikspeicher wirklich freigeben (iPhones beenden sonst den Tab)
+  canvas.addEventListener("stopp", () => {
+    aus = true;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    canvas.width = canvas.height = 1;
+  }, { once: true });
   canvas.classList.add("bereit");
   weiter();
 }

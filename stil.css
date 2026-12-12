@@ -404,7 +404,7 @@ h1, h2, h3 { text-wrap: balance; }
 .archiv.erscheinen .buehne > * { animation: auftauchen .9s var(--ease) both; }
 .archiv.erscheinen .buehne > :nth-child(2) { animation-delay: 90ms; }
 .archiv.erscheinen .leiste > * { animation: einblenden .6s var(--ease) both; }
-@keyframes auftauchen { from { opacity: 0; transform: translateY(26px) scale(.98); filter: blur(6px); } }
+@keyframes auftauchen { from { opacity: 0; transform: translateY(26px) scale(.98); } }
 @keyframes einblenden { from { opacity: 0; transform: translateY(-6px); } }
 
 .leiste-archiv { gap: 14px; }
@@ -525,6 +525,7 @@ h1, h2, h3 { text-wrap: balance; }
 .marke-klein.hat { color: var(--farbe); background: color-mix(in srgb, var(--farbe) 13%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--farbe) 26%, transparent) inset; }
 
 .archiv.erscheinen .fach { animation: auftauchen .8s var(--ease) both; animation-delay: calc(var(--i, 0) * 30ms + 200ms); }
+.archiv.erscheinen .fach:nth-child(n+9) { animation: none; } /* nur was sofort im Bild ist */
 .leer { padding: 44px 24px; text-align: center; color: var(--text-2); border-radius: var(--r); background: rgba(255,255,255,.03); box-shadow: 0 0 0 1px var(--linie) inset; }
 
 /* =====================================================================
@@ -939,6 +940,23 @@ h1, h2, h3 { text-wrap: balance; }
 }
 
 /* ---------- Weniger Bewegung ---------- */
+/* Handy und Tablet: Glas-Unschärfe kostet dort viel Grafikspeicher (Safari beendet sonst den Tab).
+   Karten bekommen einen fast deckenden Grund, Unschärfe bleibt nur an Leiste und Fenstern. */
+@media (hover: none), (max-width: 760px) {
+  .glas, .liste-downloads .datei { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--glas-glanz), rgba(15,19,22,.94); }
+  .aurora i { filter: blur(60px); animation: none; will-change: auto; }
+  .logo-buehne img:first-child { display: none; }
+  .fach.mit-bild .fach-pfeil, .slide-punkte { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10,12,14,.7); }
+}
+
+.stoerung {
+  position: fixed; left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 200; max-width: 560px; margin: 0 auto;
+  padding: 16px 18px; border-radius: 18px; background: #2a1215; border: 1px solid rgba(255,107,129,.45); color: var(--text);
+  font-size: 14px; line-height: 1.5; box-shadow: 0 24px 60px -12px rgba(0,0,0,.8);
+}
+.stoerung b { display: block; margin-bottom: 4px; }
+.stoerung code { font-family: var(--mono); font-size: 12px; color: #ffb3c0; word-break: break-word; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
   .aurora i { animation: none; }
