@@ -3,15 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://*.githubusercontent.com https://codeload.github.com; img-src 'self' data: blob: https://*.githubusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src https://api.github.com https://*.githubusercontent.com https://codeload.github.com; img-src 'self' data: blob: https://*.githubusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#07070a">
+<meta name="theme-color" content="#07090b">
 <title>Archiv</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffdf7e'/%3E%3Cstop offset='1' stop-color='%23a48bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%2307070a'/%3E%3Crect x='17' y='29' width='30' height='22' rx='5' fill='url(%23g)'/%3E%3Cpath d='M23 29v-6a9 9 0 0 1 18 0v6' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="preload" href="schrift/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="stil.css">
 <script type="module" src="app.js"></script>
 </head>
@@ -49,84 +47,157 @@
 <!-- ===================== SCHLOSS ===================== -->
 <div id="schloss" class="schloss">
   <header class="leiste leiste-start">
-    <span class="marke"><svg aria-hidden="true"><use href="#i-schloss"/></svg>NoRey Archiv</span>
-    <a class="leiste-link" href="#so-gehts" data-scroll>So funktioniert es</a>
+    <a class="marke" href="#oben" data-scroll><svg aria-hidden="true"><use href="#i-schloss"/></svg>NoRey Archiv</a>
+    <nav class="leiste-links" aria-label="Abschnitte">
+      <a href="#sicherheit" data-scroll>Sicherheit</a>
+      <a href="#schluessel-anlegen" data-scroll>Schlüssel anlegen</a>
+    </nav>
   </header>
 
   <main>
-    <section class="held" aria-labelledby="schloss-titel">
-      <div class="tresor-symbol" aria-hidden="true">
-        <svg viewBox="0 0 120 120">
-          <defs>
-            <linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdf7e"/><stop offset=".55" stop-color="#f7c948"/><stop offset="1" stop-color="#a48bff"/></linearGradient>
-            <linearGradient id="g-schloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9d9e3"/></linearGradient>
-          </defs>
-          <circle class="ring-spur" cx="60" cy="60" r="54"/>
-          <circle class="ring" cx="60" cy="60" r="54" pathLength="100"/>
-          <g class="schloss-glyph">
-            <path class="buegel" d="M47 55v-9a13 13 0 0 1 26 0v9"/>
-            <rect x="40" y="54" width="40" height="30" rx="8" fill="url(#g-schloss)"/>
-            <circle cx="60" cy="67" r="3.6" fill="#1a1a22"/><rect x="58.4" y="68" width="3.2" height="8" rx="1.6" fill="#1a1a22"/>
-          </g>
-        </svg>
-      </div>
-      <p class="held-vor">Privat, verschlüsselt, immer erreichbar.</p>
-      <h1 id="schloss-titel">Alles, was du je gebaut hast.<span>An einem sicheren Ort.</span></h1>
-      <p class="held-satz">Quellcode, fertige Programme, Packs und jede Notiz. Gesichert in privaten Repos, geöffnet nur mit deinem Schlüssel.</p>
+    <section id="oben" class="held" aria-labelledby="schloss-titel">
+      <div class="held-fallback" aria-hidden="true"></div>
+      <canvas class="held-leinwand" data-polarlicht aria-hidden="true"></canvas>
+      <div class="held-schleier" aria-hidden="true"></div>
 
-      <form id="schluessel-form" class="glas schluessel-karte" autocomplete="off" novalidate>
-        <label for="schluessel" class="feld-label">GitHub-Schlüssel</label>
-        <div class="feld">
-          <svg class="feld-icon" aria-hidden="true"><use href="#i-schloss"/></svg>
-          <input id="schluessel" name="schluessel" type="password" inputmode="text" spellcheck="false"
-                 placeholder="github_pat_…" aria-describedby="schluessel-hinweis schluessel-fehler" required>
-          <button type="button" class="feld-zeigen" id="schluessel-zeigen" aria-pressed="false" aria-label="Schlüssel anzeigen">Zeigen</button>
+      <div class="huelle held-raster">
+        <div class="held-text">
+          <p class="mono mono-akzent" data-auf>NoRey Archiv · Privater Tresor</p>
+          <h1 id="schloss-titel" class="t-held" data-zeilen>
+            <span class="zeile-maske"><span>Alles, was du je gebaut hast.</span></span>
+            <span class="zeile-maske"><span class="verlauf-text">An einem sicheren Ort.</span></span>
+          </h1>
+          <p class="held-satz" data-auf>Quellcode, fertige Programme, Packs und jede Notiz. Gesichert in privaten Repos bei GitHub, geöffnet nur mit deinem Schlüssel.</p>
         </div>
-        <p id="schluessel-fehler" class="feld-fehler" role="alert" hidden></p>
-        <div class="karte-fuss">
-          <label class="merken"><input type="checkbox" id="merken"><span class="merken-kasten"><svg aria-hidden="true"><use href="#i-haken"/></svg></span>Angemeldet bleiben</label>
-          <button type="submit" class="knopf knopf-haupt" id="oeffnen"><span class="knopf-text">Öffnen</span></button>
-        </div>
-        <p id="schluessel-hinweis" class="feld-hinweis">Der Schlüssel bleibt in diesem Browser und geht nur an GitHub.</p>
-      </form>
+
+        <form id="schluessel-form" class="schluessel-karte" autocomplete="off" novalidate data-auf>
+          <div class="karte-kopf">
+            <div class="tresor-symbol" aria-hidden="true">
+              <svg viewBox="0 0 120 120">
+                <defs>
+                  <linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdf7e"/><stop offset=".55" stop-color="#f7c948"/><stop offset="1" stop-color="#a48bff"/></linearGradient>
+                  <linearGradient id="g-schloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9d9e3"/></linearGradient>
+                </defs>
+                <circle class="ring-spur" cx="60" cy="60" r="54"/>
+                <circle class="ring" cx="60" cy="60" r="54" pathLength="100"/>
+                <g class="schloss-glyph">
+                  <path class="buegel" d="M47 55v-9a13 13 0 0 1 26 0v9"/>
+                  <rect x="40" y="54" width="40" height="30" rx="8" fill="url(#g-schloss)"/>
+                  <circle cx="60" cy="67" r="3.6" fill="#1a1a22"/><rect x="58.4" y="68" width="3.2" height="8" rx="1.6" fill="#1a1a22"/>
+                </g>
+              </svg>
+            </div>
+            <div>
+              <p class="mono">Zugang</p>
+              <h2 class="karte-titel">Tresor öffnen</h2>
+            </div>
+          </div>
+          <label for="schluessel" class="feld-label">GitHub-Schlüssel</label>
+          <div class="feld">
+            <svg class="feld-icon" aria-hidden="true"><use href="#i-schloss"/></svg>
+            <input id="schluessel" name="schluessel" type="password" inputmode="text" spellcheck="false"
+                   placeholder="github_pat_…" aria-describedby="schluessel-hinweis schluessel-fehler" required>
+            <button type="button" class="feld-zeigen" id="schluessel-zeigen" aria-pressed="false" aria-label="Schlüssel anzeigen">Zeigen</button>
+          </div>
+          <p id="schluessel-fehler" class="feld-fehler" role="alert" hidden></p>
+          <div class="karte-fuss">
+            <label class="merken"><input type="checkbox" id="merken"><span class="merken-kasten"><svg aria-hidden="true"><use href="#i-haken"/></svg></span>Angemeldet bleiben</label>
+            <button type="submit" class="knopf knopf-haupt" id="oeffnen"><span class="knopf-text">Öffnen</span><svg class="pfeil" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+          </div>
+          <p id="schluessel-hinweis" class="feld-hinweis">Der Schlüssel bleibt in diesem Browser und geht nur an GitHub.</p>
+        </form>
+
+        <dl class="held-zahlen">
+          <div data-auf><dt class="nur-sr">Daten in dieser Seite</dt><dd><span class="held-zahl">0</span><span class="mono" aria-hidden="true">Daten in dieser Seite</span></dd></div>
+          <div data-auf><dt class="nur-sr">Schlüssel öffnet alles</dt><dd><span class="held-zahl">1</span><span class="mono" aria-hidden="true">Schlüssel öffnet alles</span></dd></div>
+          <div data-auf><dt class="nur-sr">Erreichbar, auch am Handy</dt><dd><span class="held-zahl">24/7</span><span class="mono" aria-hidden="true">Erreichbar, auch am Handy</span></dd></div>
+          <div data-auf><dt class="nur-sr">Tracker und Cookies</dt><dd><span class="held-zahl">0</span><span class="mono" aria-hidden="true">Tracker und Cookies</span></dd></div>
+        </dl>
+      </div>
+
+      <a class="scroll-hinweis" href="#sicherheit" data-scroll>
+        <span class="mono">Scrollen<span class="nur-sr"> zur Sicherheit</span></span>
+        <span class="scroll-linie" aria-hidden="true"><i></i></span>
+      </a>
     </section>
 
-    <section id="so-gehts" class="info" aria-labelledby="info-titel">
-      <h2 id="info-titel" class="info-titel">Gebaut wie ein Tresor.<span>Benutzt wie eine App.</span></h2>
-      <div class="bento">
-        <article class="glas kachel kachel-breit" data-f="gelb">
-          <span class="kachel-icon"><svg><use href="#i-schild"/></svg></span>
-          <h3>Diese Seite weiß nichts.</h3>
-          <p>Sie ist nur die Tür. Alle Inhalte liegen in privaten Repos bei GitHub und kommen erst mit deinem Schlüssel direkt in deinen Browser. Ohne Schlüssel sieht hier jeder nur diese Startseite.</p>
-        </article>
-        <article class="glas kachel" data-f="violett">
-          <span class="kachel-icon"><svg><use href="#i-stapel"/></svg></span>
-          <h3>Alles an einem Ort</h3>
-          <p>Jedes Projekt mit Quellcode, jede fertige Datei und der ganze Notiz-Vault, durchsuchbar mit Strg K.</p>
-        </article>
-        <article class="glas kachel" data-f="blau">
-          <span class="kachel-icon"><svg><use href="#i-uhr"/></svg></span>
-          <h3>Rund um die Uhr</h3>
-          <p>Läuft auf GitHub Pages. Kein eigener Server, der ausfallen kann. Am PC, am Handy, überall.</p>
-        </article>
-        <article class="glas kachel kachel-breit" data-f="gruen">
-          <span class="kachel-icon"><svg><use href="#i-personen"/></svg></span>
-          <h3>Du entscheidest, wer reinkommt.</h3>
-          <p>Wer mitlesen darf, bekommt eine Einladung in die Organisation und Lesezugriff auf einzelne Projekte. Ein Klick nimmt ihn wieder weg. Ein verlorener Schlüssel lässt sich bei GitHub sofort sperren.</p>
-        </article>
-      </div>
+    <section id="sicherheit" class="abschnitt" aria-labelledby="info-titel">
+      <div class="huelle">
+        <div class="abschnitt-oben">
+          <div>
+            <p class="mono mono-akzent" data-auf>Sicherheit</p>
+            <h2 id="info-titel" class="t-1" data-zeilen><span class="zeile-maske"><span>Gebaut wie ein Tresor.</span></span> <span class="zeile-maske"><span class="leise-text">Benutzt wie eine App.</span></span></h2>
+          </div>
+          <p class="t-gross" data-auf>Diese Seite ist nur die Tür. Alles, was dahinter liegt, kommt direkt von GitHub in deinen Browser, und nur mit einem Schlüssel, der lesen darf.</p>
+        </div>
 
-      <h2 class="info-titel info-titel-klein">In zwei Minuten zum Schlüssel.</h2>
-      <ol class="schritte">
-        <li class="glas"><b>1</b><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Neuen Schlüssel bei GitHub anlegen</a> und einen Namen wie „Archiv“ eintragen.</p></li>
-        <li class="glas"><b>2</b><p>Bei <em>Resource owner</em> die Organisation <strong>NoRey-Archiv</strong> wählen.</p></li>
-        <li class="glas"><b>3</b><p>Bei <em>Repository access</em> die Option <strong>All repositories</strong> wählen.</p></li>
-        <li class="glas"><b>4</b><p>Unter <em>Permissions</em> bei <strong>Contents</strong> „Read-only“ einstellen. Mehr braucht es nicht.</p></li>
-        <li class="glas"><b>5</b><p>Ablaufdatum wählen, <em>Generate token</em> klicken und den Schlüssel oben einfügen.</p></li>
-      </ol>
-      <p class="info-fuss">Ohne Einladung in die Organisation zeigt auch ein gültiger Schlüssel hier nichts an.</p>
+        <div class="bento">
+          <article class="kachel kachel-breit" data-f="gelb" data-auf>
+            <span class="kachel-icon"><svg><use href="#i-schild"/></svg></span>
+            <h3>Diese Seite weiß nichts.</h3>
+            <p>Sie ist nur die Tür. Alle Inhalte liegen in privaten Repos bei GitHub und kommen erst mit deinem Schlüssel direkt in deinen Browser. Ohne Schlüssel sieht hier jeder nur diese Startseite.</p>
+            <span class="mono kachel-fuss">Private Repos · GitHub</span>
+          </article>
+          <article class="kachel" data-f="violett" data-auf>
+            <span class="kachel-icon"><svg><use href="#i-stapel"/></svg></span>
+            <h3>Alles an einem Ort</h3>
+            <p>Jedes Projekt mit Quellcode, jede fertige Datei und der ganze Notiz-Vault, durchsuchbar mit Strg K.</p>
+            <span class="mono kachel-fuss">Code · Dateien · Notizen</span>
+          </article>
+          <article class="kachel" data-f="blau" data-auf>
+            <span class="kachel-icon"><svg><use href="#i-uhr"/></svg></span>
+            <h3>Rund um die Uhr</h3>
+            <p>Läuft auf GitHub Pages. Kein eigener Server, der ausfallen kann. Am PC, am Handy, überall.</p>
+            <span class="mono kachel-fuss">GitHub Pages</span>
+          </article>
+          <article class="kachel kachel-breit" data-f="gruen" data-auf>
+            <span class="kachel-icon"><svg><use href="#i-personen"/></svg></span>
+            <h3>Du entscheidest, wer reinkommt.</h3>
+            <p>Wer mitlesen darf, bekommt eine Einladung in die Organisation und Lesezugriff auf einzelne Projekte. Ein Klick nimmt ihn wieder weg. Ein verlorener Schlüssel lässt sich bei GitHub sofort sperren.</p>
+            <span class="mono kachel-fuss">Einladung · Nur lesen · Sofort sperrbar</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="schluessel-anlegen" class="abschnitt abschnitt-linie" aria-labelledby="schritte-titel">
+      <div class="huelle schritte-raster">
+        <div class="schritte-kopf">
+          <p class="mono mono-akzent" data-auf>Schlüssel anlegen</p>
+          <h2 id="schritte-titel" class="t-1" data-zeilen><span class="zeile-maske"><span>In zwei Minuten zum Schlüssel.</span></span></h2>
+          <p class="t-gross" data-auf>Der Schlüssel ist ein feiner GitHub-Zugang, der nur lesen darf. Du legst ihn einmal an und fügst ihn oben ein.</p>
+          <p class="info-fuss" data-auf>Ohne Einladung in die Organisation zeigt auch ein gültiger Schlüssel hier nichts an.</p>
+        </div>
+        <ol class="schritte">
+          <li data-auf><span class="schritt-nummer" aria-hidden="true">01</span><div><h3>Schlüssel anlegen</h3><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Neuen Schlüssel bei GitHub anlegen</a> und einen Namen wie „Archiv“ eintragen.</p></div></li>
+          <li data-auf><span class="schritt-nummer" aria-hidden="true">02</span><div><h3>Organisation wählen</h3><p>Bei <em>Resource owner</em> die Organisation <strong>NoRey-Archiv</strong> wählen.</p></div></li>
+          <li data-auf><span class="schritt-nummer" aria-hidden="true">03</span><div><h3>Alle Repos</h3><p>Bei <em>Repository access</em> die Option <strong>All repositories</strong> wählen.</p></div></li>
+          <li data-auf><span class="schritt-nummer" aria-hidden="true">04</span><div><h3>Nur lesen</h3><p>Unter <em>Permissions</em> bei <strong>Contents</strong> „Read-only“ einstellen. Mehr braucht es nicht.</p></div></li>
+          <li data-auf><span class="schritt-nummer" aria-hidden="true">05</span><div><h3>Einfügen</h3><p>Ablaufdatum wählen, <em>Generate token</em> klicken und den Schlüssel oben einfügen.</p></div></li>
+        </ol>
+      </div>
     </section>
   </main>
+
+  <footer class="fuss">
+    <div class="huelle">
+      <div class="fuss-oben">
+        <a class="marke" href="#oben" data-scroll><svg aria-hidden="true"><use href="#i-schloss"/></svg>NoRey Archiv</a>
+        <p>Der private Tresor für Quellcode, fertige Dateien und Notizen. Öffentlich ist nur diese Tür.</p>
+      </div>
+      <ul class="fuss-links">
+        <li><a href="#oben" data-scroll>Tresor öffnen</a></li>
+        <li><a href="#sicherheit" data-scroll>Sicherheit</a></li>
+        <li><a href="#schluessel-anlegen" data-scroll>Schlüssel anlegen</a></li>
+        <li><a href="https://norey-archiv.github.io/" rel="noopener">Static, die öffentliche Seite</a></li>
+      </ul>
+      <div class="fuss-unten">
+        <p>© <span data-jahr>2026</span> NoRey</p>
+        <p>Läuft auf GitHub Pages. Keine Cookies, kein Tracking. Der Schlüssel geht nur an GitHub.</p>
+      </div>
+    </div>
+    <div class="fuss-schrift" aria-hidden="true">Archiv</div>
+  </footer>
 </div>
 
 <!-- ===================== ARCHIV ===================== -->
@@ -149,11 +220,33 @@
 
   <main class="buehne">
     <section class="kopf">
+      <p class="mono mono-akzent" id="gruss-datum"></p>
       <h1 class="gruss" id="gruss"></h1>
       <p class="gruss-unter" id="gruss-unter"></p>
     </section>
     <div id="ansicht" class="ansicht" tabindex="-1"></div>
   </main>
+
+  <footer class="fuss">
+    <div class="huelle">
+      <div class="fuss-oben">
+        <a class="marke" href="#/"><svg aria-hidden="true"><use href="#i-schloss"/></svg>NoRey Archiv</a>
+        <p>Quellcode, fertige Dateien und Notizen. Alles kommt direkt aus den privaten Repos bei GitHub.</p>
+      </div>
+      <ul class="fuss-links">
+        <li><a href="#/">Übersicht</a></li>
+        <li><a href="#/downloads">Downloads</a></li>
+        <li><a href="#/vault">Notizen</a></li>
+        <li><a href="#/hilfe">Hilfe</a></li>
+        <li><button type="button" data-abschliessen>Abschließen</button></li>
+      </ul>
+      <div class="fuss-unten">
+        <p>© <span data-jahr>2026</span> NoRey</p>
+        <p>Der Schlüssel bleibt in diesem Browser. Abschließen löscht ihn hier.</p>
+      </div>
+    </div>
+    <div class="fuss-schrift" aria-hidden="true">Archiv</div>
+  </footer>
 
   <aside id="schublade" class="schublade" role="dialog" aria-modal="true" aria-labelledby="schublade-titel" hidden>
     <div class="schublade-schatten" data-zu></div>
