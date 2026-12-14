@@ -1,5 +1,5 @@
 // Tresor-Seite: öffentliche Hülle ohne Daten. Alles Inhaltliche kommt erst nach dem Schlüssel von GitHub.
-import { starte as polarlicht } from "./polarlicht.js?v=202612121532";
+import { starte as polarlicht } from "./polarlicht.js?v=202612141816";
 const ORG = "NoRey-Archiv";
 const VAULT = "obsidian-vault";
 const KATALOG = { repo: "tresor", pfad: "daten/katalog.json" };
@@ -116,6 +116,36 @@ function bildUrl(pfad) {
   }
   return bildCache.get(pfad);
 }
+/* Videos: wie Bilder erst nach dem Schlüssel aus dem privaten Repo, als Blob mit Videotyp (Safari braucht ihn) */
+const videoCache = new Map();
+function videoUrl(pfad) {
+  if (!videoCache.has(pfad)) {
+    const url = `${API}/repos/${ORG}/${KATALOG.repo}/contents/${pfad.split("/").map(encodeURIComponent).join("/")}`;
+    videoCache.set(pfad, fetch(url, { headers: { Authorization: `Bearer ${zustand.schluessel}`, Accept: "application/vnd.github.raw" } })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then((b) => URL.createObjectURL(new Blob([b], { type: "video/mp4" }))).catch(() => { videoCache.delete(pfad); return null; }));
+  }
+  return videoCache.get(pfad);
+}
+async function videoStart(knopf) {
+  const v = zustand.videos?.[+knopf.dataset.video];
+  const buehne = knopf.closest(".video-buehne");
+  if (!v || buehne.classList.contains("laedt")) return;
+  buehne.classList.add("laedt");
+  const url = await videoUrl(v.datei);
+  buehne.classList.remove("laedt");
+  if (!url) { buehne.classList.add("fehler"); return; }
+  $$("video", schublade).forEach((x) => x.pause());
+  const film = document.createElement("video");
+  film.className = "video-film";
+  film.controls = true; film.playsInline = true; film.setAttribute("playsinline", "");
+  film.src = url;
+  buehne.append(film);
+  buehne.classList.add("spielt");
+  knopf.remove();
+  film.play().catch(() => {});
+}
+
 async function fuelleBild(img) {
   const url = await bildUrl(img.dataset.bild);
   if (!url) { img.closest(".bild-rahmen")?.classList.add("ohne"); return; }
@@ -235,7 +265,7 @@ function grussSetzen() {
 function infoVon(repo) {
   const k = zustand.katalog?.projekte?.[repo.name] || {};
   return { titel: k.titel || repo.name, bereich: k.bereich || "sonstiges", satz: k.satz || repo.description || "", gross: !!k.gross,
-    logo: k.logo || "", cover: k.bild || "", galerie: k.galerie || [], format: k.format || 0 };
+    logo: k.logo || "", cover: k.bild || "", galerie: k.galerie || [], format: k.format || 0, videos: k.videos || [] };
 }
 function bereichName(id) { return zustand.katalog?.bereiche?.find((b) => b.id === id)?.name || "Sonstiges"; }
 function dateienVon(repo) {
@@ -478,6 +508,13 @@ function zeigeProjekt(name) {
       ${commit ? `<button class="knopf knopf-haupt knopf-klein" type="button" data-quellcode="${esc(r.name)}">${ikon("code")}Quellcode herunterladen</button>` : ""}
       <a class="knopf knopf-glas knopf-klein" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ikon("extern")}Auf GitHub ansehen</a>
     </div>
+    ${info.videos.length ? `<h3 class="abschnitt-titel">Videos</h3>
+    <div class="videos">${info.videos.map((v, n) => `<figure class="video-karte">
+      <div class="video-buehne bild-rahmen" data-format="${+v.format || 0.5625}">${bildTag(v.poster, v.titel)}
+        <button class="video-start" type="button" data-video="${n}" aria-label="${esc(v.titel)} abspielen"><span class="video-knopf"><svg aria-hidden="true"><use href="#i-play"/></svg></span></button>
+      </div>
+      <figcaption><b>${esc(v.titel)}</b><span>${Math.floor(v.dauer / 60)}:${String(Math.round(v.dauer % 60)).padStart(2, "0")}</span></figcaption>
+    </figure>`).join("")}</div>` : ""}
     ${releases.length ? `<h3 class="abschnitt-titel">Fertige Dateien</h3>` + releases.map((rel) => `
       <div class="ausgabe">
         <div class="ausgabe-kopf"><b>${esc(rel.name || rel.tagName)}</b><time datetime="${rel.createdAt}">${datum(rel.createdAt)}</time></div>
@@ -489,6 +526,9 @@ function zeigeProjekt(name) {
     <div id="projekt-inhalt"><div class="skelett"></div></div>
     <div id="projekt-readme"></div>`;
   zustand.galerie = bilder;
+  zustand.videos = info.videos;
+  // Seitenverhältnis per Skript (die CSP verbietet style-Attribute im HTML)
+  $$(".video-buehne[data-format]", schublade).forEach((el) => { el.style.aspectRatio = el.dataset.format; });
   schubladeAuf();
   ladeProjektInhalt(r);
 }
@@ -656,6 +696,8 @@ document.addEventListener("click", (e) => {
   if (s) { sliderZeige(sliderNr + +s.dataset.slide); return; }
   const pk = e.target.closest("[data-punkt]");
   if (pk) { sliderZeige(+pk.dataset.punkt); return; }
+  const vk = e.target.closest("[data-video]");
+  if (vk) { videoStart(vk); return; }
   const gb = e.target.closest("[data-gross]");
   if (gb) { grossAuf(+gb.dataset.gross); return; }
   if (e.target.closest("[data-gross-zu]")) { grossZu(); return; }
